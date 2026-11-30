@@ -18,6 +18,8 @@ import SignupTypeSelector, { type AccountType } from '@/components/auth/SignupTy
 import IndividualSignupForm from '@/components/auth/IndividualSignupForm';
 import BusinessSignupForm from '@/components/auth/BusinessSignupForm';
 import ArtistSignupForm from '@/components/auth/ArtistSignupForm';
+import ArtistWebOnlyNotice from '@/components/artist/ArtistWebOnlyNotice';
+import { artistToolsInApp } from '@/lib/artistAppGate';
 import EnterpriseHqSignupForm from '@/components/auth/EnterpriseHqSignupForm';
 import EnterpriseBrandSignupForm from '@/components/auth/EnterpriseBrandSignupForm';
 import EnterpriseStoreSignupForm from '@/components/auth/EnterpriseStoreSignupForm';
@@ -432,7 +434,9 @@ export default function LoginPage() {
               />
             )}
 
-            {mode === 'signup-artist' && (
+            {/* 앱에서는 아티스트 가입 폼을 열지 않는다(App Store 3.1.1, artistAppGate.ts). */}
+            {mode === 'signup-artist' && !artistToolsInApp() && <ArtistWebOnlyNotice />}
+            {mode === 'signup-artist' && artistToolsInApp() && (
               <ArtistSignupForm
                 onDone={(submittedEmail) => {
                   setSignupEmail(submittedEmail);

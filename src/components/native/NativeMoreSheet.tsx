@@ -18,6 +18,7 @@ import { nativeMenuSections, type NavItem } from '@/lib/appNav';
 import { isStoreAccount } from '@/lib/nativeLanding';
 import { NAV_ICONS } from '@/components/navIcons';
 import { getRecentBrands } from '@/lib/brandSession';
+import { artistToolsInApp } from '@/lib/artistAppGate';
 import { COMPANY_INFO } from '@/lib/companyInfo';
 const PlaybackDiagnosticsModal = lazy(() => import('@/components/PlaybackDiagnosticsModal'));
 
@@ -71,7 +72,9 @@ export default function NativeMoreSheet({ onClose }: Props) {
         }),
         hasBrand: hasBoundBrand(),
         isAdmin: profile?.role === 'admin',
+        // 앱에서는 아티스트 스튜디오 메뉴를 숨긴다(App Store 3.1.1, artistAppGate.ts).
         isArtist:
+          artistToolsInApp() &&
           profile?.account_type === 'artist' &&
           profile?.artist_approval_status === 'approved',
         isSalesAgent,
