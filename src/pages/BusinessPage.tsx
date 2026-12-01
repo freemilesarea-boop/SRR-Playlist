@@ -18,6 +18,7 @@ import {
   Moon,
   MessageCircle,
   Tag,
+  Megaphone,
 } from 'lucide-react';
 import { BUSINESS_CATEGORIES } from '@/lib/constants';
 import { fetchPlaylistCounts } from '@/lib/api';
@@ -379,6 +380,23 @@ export default function BusinessPage() {
           </span>
         </span>
         <span className="shrink-0 text-[11px] font-semibold text-accent">열기 →</span>
+      </button>
+
+      {/* === 안내방송 만들기 (0574) === 문구 → 음성 → 정한 시간에 매장에서 재생. */}
+      <button
+        onClick={() => navigate('/business/announcements')}
+        className="flex w-full items-center gap-3 rounded-2xl bg-bg-card px-4 py-3.5 text-left ring-1 ring-line/10 transition hover:bg-bg-hover"
+      >
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent ring-1 ring-accent/30">
+          <Megaphone size={16} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold text-ink">안내방송 만들기</span>
+          <span className="mt-0.5 block text-xs text-ink-mute">
+            할인·영업 안내 문구를 적으면 음성으로 만들어 정한 시간에 틀어 드려요
+          </span>
+        </span>
+        <span className="shrink-0 text-[11px] font-semibold text-accent">만들기 →</span>
       </button>
 
       {/* 사업자 플랜 안내 — 1줄 (전환 시 1줄에 끝남) */}

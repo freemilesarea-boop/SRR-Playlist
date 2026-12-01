@@ -63,6 +63,7 @@ const MyPlaylistsPage = lazyWithRetry(() => import('@/pages/MyPlaylistsPage'));
 const UserPlaylistDetailPage = lazyWithRetry(() => import('@/pages/UserPlaylistDetailPage'));
 const StorePlayerPage = lazyWithRetry(() => import('@/pages/StorePlayerPage'));
 const AnnouncerPage = lazyWithRetry(() => import('@/pages/AnnouncerPage'));
+const StoreAnnouncementsPage = lazyWithRetry(() => import('@/pages/StoreAnnouncementsPage'));
 const EnterpriseHqContentPage = lazyWithRetry(() => import('@/pages/EnterpriseHqContentPage'));
 const SalespersonDashboardPage = lazyWithRetry(() => import('@/pages/SalespersonDashboardPage'));
 const FranchiseHqDashboardPage = lazyWithRetry(() => import('@/pages/FranchiseHqDashboardPage'));
@@ -334,6 +335,7 @@ export default function App() {
                 <Route path="/business" element={<RequireAuth><BusinessPage /></RequireAuth>} />
                 <Route path="/business/player" element={<RequireAuth><StorePlayerPage /></RequireAuth>} />
                 <Route path="/business/announcer" element={<RequireAuth><AnnouncerPage /></RequireAuth>} />
+                <Route path="/business/announcements" element={<RequireAuth><StoreAnnouncementsPage /></RequireAuth>} />
                 <Route path="/brand" element={<RequireAuth><BrandPage /></RequireAuth>} />
                 <Route path="/brand/player/:brandId" element={<RequireAuth><BrandPlayerPage /></RequireAuth>} />
                 <Route path="/brand/announcer/:brandId" element={<RequireAuth><BrandAnnouncerPage /></RequireAuth>} />
