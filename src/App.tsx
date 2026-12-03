@@ -58,6 +58,7 @@ const SupportPage = lazyWithRetry(() => import('@/pages/legal/SupportPage'));
 const AccountDeletionPage = lazyWithRetry(() => import('@/pages/legal/AccountDeletionPage'));
 const AuthCallbackPage = lazyWithRetry(() => import('@/pages/AuthCallbackPage'));
 const AuthResetPasswordPage = lazyWithRetry(() => import('@/pages/AuthResetPasswordPage'));
+const FindAccountPage = lazyWithRetry(() => import('@/pages/FindAccountPage'));
 const CuratorStudioPage = lazyWithRetry(() => import('@/pages/CuratorStudioPage'));
 const MyPlaylistsPage = lazyWithRetry(() => import('@/pages/MyPlaylistsPage'));
 const UserPlaylistDetailPage = lazyWithRetry(() => import('@/pages/UserPlaylistDetailPage'));
@@ -299,6 +300,7 @@ export default function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/auth/callback" element={<AuthCallbackPage />} />
               <Route path="/auth/reset" element={<AuthResetPasswordPage />} />
+              <Route path="/auth/find" element={<FindAccountPage />} />
               <Route element={<AppShell />}>
                 {/* ---- 공개 (비회원 열람 가능, 재생 시 Player gate 가 로그인 유도) ---- */}
                 <Route index element={<HomePage />} />

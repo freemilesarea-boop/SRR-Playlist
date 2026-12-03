@@ -53,6 +53,7 @@ import MultiOutputSection from '@/components/settings/MultiOutputSection';
 import AudioOutputSection from '@/components/settings/AudioOutputSection';
 import BlockedUsersSection from '@/components/moderation/BlockedUsersSection';
 import { useEnterpriseSelfRole } from '@/hooks/useEnterpriseSelfRole';
+import { artistToolsInApp } from '@/lib/artistAppGate';
 import {
   usePlaybackSettingsStore,
   CROSSFADE_OPTIONS,
@@ -291,7 +292,9 @@ export default function ProfilePage() {
           프로필이 있거나 account_type=artist 이면 노출. 미러(account_type/artist_approval_status)
           가 깨져도 카드가 사라지지 않도록 카드 내부에서 프로필을 직접 조회한다.
           Phase 1-7 — enterprise HQ / 매장 사용자에게는 노출하지 않음. */}
+      {/* 앱에서는 아티스트 지원·관리 카드를 숨긴다(App Store 3.1.1, artistAppGate.ts). */}
       {user?.id
+        && artistToolsInApp()
         && !enterpriseRole.loading
         && !enterpriseRole.role.is_hq
         && !enterpriseRole.storeInfo.is_store && (
@@ -316,7 +319,7 @@ export default function ProfilePage() {
       {/* X6.18 — 본인인증 섹션 (정산 보류 카드의 본인인증 CTA scroll target)
           Phase 1-8 hotfix — HQ / 매장 사용자는 별도 settlement 흐름 사용 → 숨김.
           enterpriseRole.loading 동안에도 깜빡임 방지 위해 false fallback (기존 동작 유지). */}
-      {(enterpriseRole.loading
+      {artistToolsInApp() && (enterpriseRole.loading
         || (!enterpriseRole.role.is_hq && !enterpriseRole.storeInfo.is_store)) && (
         <IdentityVerificationSection
           identityVerified={profile?.identity_verified === true}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Mail, Lock, AlertCircle, ArrowLeft } from 'lucide-react';
 import Alert from '@/components/Alert';
 import { useAuthStore } from '@/store/authStore';
@@ -18,6 +18,8 @@ import SignupTypeSelector, { type AccountType } from '@/components/auth/SignupTy
 import IndividualSignupForm from '@/components/auth/IndividualSignupForm';
 import BusinessSignupForm from '@/components/auth/BusinessSignupForm';
 import ArtistSignupForm from '@/components/auth/ArtistSignupForm';
+import ArtistWebOnlyNotice from '@/components/artist/ArtistWebOnlyNotice';
+import { artistToolsInApp } from '@/lib/artistAppGate';
 import EnterpriseHqSignupForm from '@/components/auth/EnterpriseHqSignupForm';
 import EnterpriseBrandSignupForm from '@/components/auth/EnterpriseBrandSignupForm';
 import EnterpriseStoreSignupForm from '@/components/auth/EnterpriseStoreSignupForm';
@@ -404,6 +406,11 @@ export default function LoginPage() {
                       ? `재발송 (${resendCooldown}초 후 가능)`
                       : '인증 메일이 안 왔어요 — 재발송'}
                 </button>
+                <div className="flex items-center justify-center gap-3 text-[12px] text-ink-mute">
+                  <Link to="/auth/find?tab=id" className="hover:text-ink">아이디 찾기</Link>
+                  <span aria-hidden className="text-ink-dim">·</span>
+                  <Link to="/auth/find?tab=password" className="hover:text-ink">비밀번호 찾기</Link>
+                </div>
               </form>
             )}
 
@@ -432,7 +439,9 @@ export default function LoginPage() {
               />
             )}
 
-            {mode === 'signup-artist' && (
+            {/* 앱에서는 아티스트 가입 폼을 열지 않는다(App Store 3.1.1, artistAppGate.ts). */}
+            {mode === 'signup-artist' && !artistToolsInApp() && <ArtistWebOnlyNotice />}
+            {mode === 'signup-artist' && artistToolsInApp() && (
               <ArtistSignupForm
                 onDone={(submittedEmail) => {
                   setSignupEmail(submittedEmail);

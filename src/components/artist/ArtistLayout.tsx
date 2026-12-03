@@ -7,6 +7,8 @@ import { Outlet } from 'react-router-dom';
 import { ArtistBillingRestrictionBanner } from '@/components/artist/ArtistBillingRestrictionBanner';
 import { useArtistBillingAccess } from '@/hooks/useArtistBillingAccess';
 import type { ArtistBillingAccessResult } from '@/lib/artistBillingAccess';
+import { artistToolsInApp } from '@/lib/artistAppGate';
+import ArtistWebOnlyNotice from '@/components/artist/ArtistWebOnlyNotice';
 
 export interface ArtistLayoutContext {
   billingAccess: ArtistBillingAccessResult | null;
@@ -14,6 +16,12 @@ export interface ArtistLayoutContext {
 }
 
 export default function ArtistLayout() {
+  // 앱에서는 아티스트 화면 전체(대시보드·계약·정산)를 열지 않는다 — App Store 3.1.1.
+  if (!artistToolsInApp()) return <ArtistWebOnlyNotice />;
+  return <ArtistLayoutWeb />;
+}
+
+function ArtistLayoutWeb() {
   // 아티스트 라우트 진입 시 서버 실시간 판정 조회. 실패 시 Fail-Closed(제한) 로 배너 표시.
   const { access, refresh } = useArtistBillingAccess(true);
   const ctx: ArtistLayoutContext = { billingAccess: access, refreshBillingAccess: refresh };

@@ -56,7 +56,8 @@ const TYPES: { key: AccountType; icon: React.ReactNode; title: string; desc: str
 export default function SignupTypeSelector({ value, onSelect }: Props) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {TYPES.map((t) => (
+      {/* 앱에서는 아티스트 가입을 받지 않는다(App Store 3.1.1, artistAppGate.ts). */}
+      {TYPES.filter((t) => t.key !== 'artist' || artistToolsInApp()).map((t) => (
         <button
           key={t.key}
           type="button"
@@ -77,3 +78,4 @@ export default function SignupTypeSelector({ value, onSelect }: Props) {
     </div>
   );
 }
+import { artistToolsInApp } from '@/lib/artistAppGate';
