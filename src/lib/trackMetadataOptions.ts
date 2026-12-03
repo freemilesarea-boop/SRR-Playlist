@@ -54,6 +54,8 @@ export const BUSINESS_OPTIONS: Option[] = [
   { value: '서점', label: '서점' },
   { value: '플라워샵', label: '플라워샵' },
   { value: '쇼룸', label: '쇼룸' },
+  // 2026-12-03 — 마트(POS 연동 마트 매장). 매장별 장르 규칙이 없어 장르 제한 없이 배치된다.
+  { value: '마트', label: '마트' },
 ];
 
 /** 보컬 타입 (단일) — 추천/큐레이션 해상도용 세분화. */
