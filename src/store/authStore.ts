@@ -4,6 +4,7 @@ import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { isNativeApp } from '@/lib/native';
 import type { NativeOAuthOutcome } from '@/lib/nativeAuth';
 import type { UserRow } from '@/types/db';
+import { shouldOpenPasswordReset, recoveryLinkSeen } from '@/lib/accountRecovery';
 
 declare global {
   interface Window {
@@ -97,6 +98,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (typeof window !== 'undefined') window.__srrAuthSubBound = true;
 
       supabase.auth.onAuthStateChange(async (event, session) => {
+        // 비밀번호 재설정 메일로 들어온 로그인 → 새 비밀번호 화면으로(세션은 이미 저장됐다).
+        if (typeof window !== 'undefined' && shouldOpenPasswordReset(event, window.location.pathname, recoveryLinkSeen())) {
+          window.location.replace('/auth/reset');
+          return;
+        }
         const prevUserId = get().user?.id ?? null;
         const nextUserId = session?.user?.id ?? null;
         set({ session, user: session?.user ?? null, isAuthReady: true });

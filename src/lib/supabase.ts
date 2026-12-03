@@ -3,6 +3,16 @@ import { createClient } from '@supabase/supabase-js';
 const url = import.meta.env.VITE_SUPABASE_URL;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
+// 비밀번호 재설정 메일 링크로 들어왔는지 — supabase-js 가 주소의 토큰을 지우기 전에 기록해 둔다.
+if (typeof window !== 'undefined') {
+  try {
+    const { hash, search } = window.location;
+    if (/(^|[#&?])type=recovery(&|$)/.test(hash) || /(^|[?&])(type=recovery|recovery=1)(&|$)/.test(search)) {
+      sessionStorage.setItem('deudda:pw-recovery', '1');
+    }
+  } catch { /* 저장소 없음 */ }
+}
+
 export const isSupabaseConfigured = Boolean(url && anon);
 
 /** 현재 연결된 Supabase project ref (예: nsoesrvwkxqifjcxzvol). UI/로그 진단용. */

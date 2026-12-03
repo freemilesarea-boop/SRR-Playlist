@@ -55,3 +55,33 @@ export async function sendPasswordResetEmail(email: string): Promise<void> {
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: passwordResetRedirect() });
   if (error) throw error;
 }
+
+/**
+ * 재설정 메일 링크로 들어와 로그인된 순간(PASSWORD_RECOVERY) 새 비밀번호 화면으로 보낼지.
+ *
+ * 2026-12-03: 메일 링크를 누르면 로그인만 되고 비밀번호를 바꾸는 화면이 나오지 않았다.
+ * 링크의 돌아올 주소(/auth/reset)가 Supabase 허용 목록에 없으면 Supabase 는 사이트 첫 화면으로
+ * 돌려보내고, 세션만 만들어진다. 앱이 이 이벤트를 직접 보고 재설정 화면으로 옮긴다.
+ */
+export function shouldOpenPasswordReset(event: string, pathname: string, recoveryLinkSeen = false): boolean {
+  if (pathname === '/auth/reset') return false;
+  if (event === 'PASSWORD_RECOVERY') return true;
+  // supabase-js 는 주소의 토큰을 구독보다 먼저 처리해 PASSWORD_RECOVERY 를 놓칠 수 있다 →
+  // 부팅 때 주소에서 본 type=recovery 표시로도 판단한다.
+  return recoveryLinkSeen && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION');
+}
+
+export const RECOVERY_FLAG_KEY = 'deudda:pw-recovery';
+
+/** 메일 링크 주소(#…type=recovery 또는 ?recovery=1)인지. */
+export function isRecoveryUrl(hash: string, search: string): boolean {
+  return /(^|[#&?])type=recovery(&|$)/.test(hash) || /(^|[?&])(type=recovery|recovery=1)(&|$)/.test(search);
+}
+
+export function recoveryLinkSeen(): boolean {
+  try { return sessionStorage.getItem(RECOVERY_FLAG_KEY) === '1'; } catch { return false; }
+}
+
+export function clearRecoveryLinkSeen(): void {
+  try { sessionStorage.removeItem(RECOVERY_FLAG_KEY); } catch { /* 저장소 없음 */ }
+}
