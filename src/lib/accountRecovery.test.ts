@@ -20,3 +20,23 @@ describe('accountRecovery', () => {
     expect(passwordResetRedirect('capacitor://localhost', true)).toBe('https://www.deudda.com/auth/reset');
   });
 });
+
+describe('재설정 메일로 들어온 로그인', () => {
+  it('PASSWORD_RECOVERY 면 재설정 화면으로 보낸다', async () => {
+    const { shouldOpenPasswordReset } = await import('./accountRecovery');
+    expect(shouldOpenPasswordReset('PASSWORD_RECOVERY', '/')).toBe(true);
+    expect(shouldOpenPasswordReset('PASSWORD_RECOVERY', '/auth/reset')).toBe(false);
+    expect(shouldOpenPasswordReset('SIGNED_IN', '/')).toBe(false);
+  });
+});
+
+describe('재설정 링크 주소 판별', () => {
+  it('type=recovery / recovery=1 을 알아본다', async () => {
+    const { isRecoveryUrl, shouldOpenPasswordReset } = await import('./accountRecovery');
+    expect(isRecoveryUrl('#access_token=x&type=recovery', '')).toBe(true);
+    expect(isRecoveryUrl('', '?code=abc&recovery=1')).toBe(true);
+    expect(isRecoveryUrl('#access_token=x&type=signup', '?code=abc')).toBe(false);
+    expect(shouldOpenPasswordReset('INITIAL_SESSION', '/', true)).toBe(true);
+    expect(shouldOpenPasswordReset('TOKEN_REFRESHED', '/', true)).toBe(false);
+  });
+});

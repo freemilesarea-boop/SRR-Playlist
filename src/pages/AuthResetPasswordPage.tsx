@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { clearRecoveryLinkSeen } from '@/lib/accountRecovery';
 import { useNavigate } from 'react-router-dom';
 import { Lock, CheckCircle2, AlertCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -28,15 +29,25 @@ export default function AuthResetPasswordPage() {
 
   // SDK 가 URL 의 token 을 처리할 시간을 잠시 줌
   useEffect(() => {
-    const t = window.setTimeout(async () => {
+    // 링크의 토큰 교환이 느릴 수 있어 최대 6초까지 세션을 기다린다.
+    let cancelled = false;
+    let tries = 0;
+    let t = 0;
+    const check = async () => {
       const { data } = await supabase.auth.getSession();
+      if (cancelled) return;
       if (data.session) {
+        clearRecoveryLinkSeen();
         setReady(true);
+      } else if (++tries < 20) {
+        t = window.setTimeout(check, 300);
       } else {
-        setError('재설정 링크가 만료되었거나 유효하지 않아요. 메일에서 다시 클릭해주세요.');
+        clearRecoveryLinkSeen();
+        setError('재설정 링크가 만료되었거나 유효하지 않아요. 비밀번호 찾기에서 메일을 다시 받아 주세요.');
       }
-    }, 300);
-    return () => window.clearTimeout(t);
+    };
+    t = window.setTimeout(check, 300);
+    return () => { cancelled = true; window.clearTimeout(t); };
   }, []);
 
   async function onSubmit(e: React.FormEvent) {
