@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Mail, Lock, AlertCircle, ArrowLeft } from 'lucide-react';
 import Alert from '@/components/Alert';
 import { useAuthStore } from '@/store/authStore';
@@ -406,6 +406,11 @@ export default function LoginPage() {
                       ? `재발송 (${resendCooldown}초 후 가능)`
                       : '인증 메일이 안 왔어요 — 재발송'}
                 </button>
+                <div className="flex items-center justify-center gap-3 text-[12px] text-ink-mute">
+                  <Link to="/auth/find?tab=id" className="hover:text-ink">아이디 찾기</Link>
+                  <span aria-hidden className="text-ink-dim">·</span>
+                  <Link to="/auth/find?tab=password" className="hover:text-ink">비밀번호 찾기</Link>
+                </div>
               </form>
             )}
 
