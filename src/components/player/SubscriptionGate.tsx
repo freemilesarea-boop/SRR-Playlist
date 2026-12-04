@@ -99,14 +99,18 @@ export default function SubscriptionGate({
           <>
             <div>
               <h2 className="text-lg font-extrabold tracking-tight">
-                {needsBusinessRegistration ? '사업자등록 후 3일 무료체험' : '프리미엄으로 무제한 감상'}
+                {canShowPurchaseUi()
+                  ? (needsBusinessRegistration ? '사업자등록 후 3일 무료체험' : '프리미엄으로 무제한 감상')
+                  : (needsBusinessRegistration ? '사업자등록 후 매장 재생' : '미리듣기가 끝났어요')}
               </h2>
               <p className="mt-1 text-sm text-ink-mute">
                 {needsBusinessRegistration
-                  ? '사업자등록을 마치면 3일 무료체험이 바로 열려요. 체험 기간에는 모든 곡을 매장에서 무제한으로 사용할 수 있어요.'
+                  ? (canShowPurchaseUi()
+                    ? '사업자등록을 마치면 3일 무료체험이 바로 열려요. 체험 기간에는 모든 곡을 매장에서 무제한으로 사용할 수 있어요.'
+                    : '사업자등록을 마치면 매장에서 모든 곡을 바로 재생할 수 있어요.')
                   : canShowPurchaseUi()
                     ? '무료 회원은 곡당 25초까지 미리들을 수 있어요. 프리미엄을 구독하면 모든 곡을 무제한으로 즐길 수 있어요.'
-                    : '무료 회원은 곡당 25초까지 미리들을 수 있어요.'}
+                    : '이 곡은 25초까지 미리들을 수 있어요.'}
               </p>
             </div>
             <div className="space-y-2">

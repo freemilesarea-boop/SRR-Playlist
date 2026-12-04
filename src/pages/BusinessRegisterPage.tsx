@@ -15,6 +15,7 @@ import SignupSourceField from '@/components/auth/SignupSourceField';
 import {
   EMPTY_SIGNUP_SOURCE, validateSignupSource, recordMySignupSource, type SignupSourceValue,
 } from '@/lib/signupSource';
+import { canShowPurchaseUi } from '@/lib/purchaseGate';
 
 /**
  * 0530 — 사업자등록 페이지.
@@ -131,9 +132,11 @@ export default function BusinessRegisterPage() {
               무료체험 종료: {new Date(gate.free_trial_ends_at).toLocaleString('ko-KR')}
             </p>
           )}
-          <button onClick={() => navigate('/pricing')} className="btn-primary mt-3 w-full py-2.5 text-sm">
-            요금제 보기
-          </button>
+          {canShowPurchaseUi() && (
+            <button onClick={() => navigate('/pricing')} className="btn-primary mt-3 w-full py-2.5 text-sm">
+              요금제 보기
+            </button>
+          )}
         </div>
       )}
 

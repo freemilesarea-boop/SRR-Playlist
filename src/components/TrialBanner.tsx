@@ -29,6 +29,9 @@ export default function TrialBanner() {
   }, [status]);
 
   if (status !== 'trial' && status !== 'expired') return null;
+  // 앱(iOS/Android)에서는 체험·만료 배너 자체를 띄우지 않는다 — "구독이 필요합니다" 같은 문구도
+  // 유료 요금제 안내로 본다(App Store 3.1.1 재반려, 2026-12-04).
+  if (!showCta) return null;
 
   if (status === 'expired') {
     return (

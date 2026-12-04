@@ -46,13 +46,26 @@ export default function PlaybackBlockedOverlay() {
           <CreditCard size={42} className="text-amber-300" />
         </div>
         <div>
-          <p className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            구독이 만료되어 매장 재생이 중단되었습니다
-          </p>
-          <p className="mt-3 text-base leading-relaxed text-white/70 sm:text-lg">
-            결제가 확인되지 않아 매장 음악을 재생할 수 없습니다.<br />
-            결제를 완료하시면 즉시 이어서 재생됩니다.
-          </p>
+          {canShowPurchaseUi() ? (
+            <>
+              <p className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                구독이 만료되어 매장 재생이 중단되었습니다
+              </p>
+              <p className="mt-3 text-base leading-relaxed text-white/70 sm:text-lg">
+                결제가 확인되지 않아 매장 음악을 재생할 수 없습니다.<br />
+                결제를 완료하시면 즉시 이어서 재생됩니다.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                이 계정은 지금 매장 재생을 이용할 수 없어요
+              </p>
+              <p className="mt-3 text-base leading-relaxed text-white/70 sm:text-lg">
+                계정 이용 상태는 고객센터에서 확인해 드려요.
+              </p>
+            </>
+          )}
         </div>
         {canShowPurchaseUi() && (
           <Link
@@ -62,9 +75,11 @@ export default function PlaybackBlockedOverlay() {
             결제하고 이어서 이용하기
           </Link>
         )}
-        <p className="text-xs text-white/40">
-          이미 결제하셨다면 잠시 후 자동으로 재생이 시작됩니다.
-        </p>
+        {canShowPurchaseUi() && (
+          <p className="text-xs text-white/40">
+            이미 결제하셨다면 잠시 후 자동으로 재생이 시작됩니다.
+          </p>
+        )}
       </div>
     );
   }
