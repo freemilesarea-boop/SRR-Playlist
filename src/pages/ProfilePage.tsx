@@ -252,13 +252,13 @@ export default function ProfilePage() {
 
       {/* ── 계정 ─────────────────────────────────────────────── */}
       <section className="space-y-2">
-        <SectionHeader title="계정" desc="요금제와 구독, 서비스 모드를 관리합니다." />
+        <SectionHeader title="계정" desc={canShowPurchaseUi() ? '요금제와 구독, 서비스 모드를 관리합니다.' : '서비스 모드를 관리합니다.'} />
       <div className="divide-y divide-line/10 overflow-hidden rounded-2xl bg-bg-card">
         {canShowPurchaseUi() && (
           <Row to="/pricing" icon={<Tag size={18} />} label="요금제 가입"
             desc="매장 가입 · 엔터프라이즈 본사 · 엔터프라이즈 가맹 — 언제든 결제하실 수 있어요." />
         )}
-        <Row to="/subscription" icon={<CreditCard size={18} />} label="구독 관리" />
+        {canShowPurchaseUi() && <Row to="/subscription" icon={<CreditCard size={18} />} label="구독 관리" />}
         {profile?.role === 'admin' && (
           <Row to="/admin" icon={<Shield size={18} />} label="관리자 페이지" />
         )}
@@ -510,10 +510,12 @@ function WithdrawConfirmModal({
             </p>
           </div>
         </div>
-        <Alert tone="warning">
-          <strong>활성 구독</strong>이 있으면 먼저 구독을 취소하고 결제 기간이 종료된 후 탈퇴해
-          주세요.
-        </Alert>
+        {canShowPurchaseUi() && (
+          <Alert tone="warning">
+            <strong>활성 구독</strong>이 있으면 먼저 구독을 취소하고 결제 기간이 종료된 후 탈퇴해
+            주세요.
+          </Alert>
+        )}
         <div className="flex justify-end gap-2">
           <button onClick={onCancel} disabled={busy} className="btn-ghost px-3 py-2 text-xs">
             계속 이용하기

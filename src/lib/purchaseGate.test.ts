@@ -81,13 +81,16 @@ describe('결제창을 여는 화면은 모두 게이트를 거친다', () => {
 describe('결제 라우트는 앱에서 막힌다', () => {
   const app = src('App.tsx');
 
-  it('/pricing 과 /enterprise/pay 가 RequireWebPurchase 로 감싸여 있다', () => {
-    expect(app).toMatch(/path="\/pricing"[^\n]*RequireWebPurchase/);
-    expect(app).toMatch(/path="\/enterprise\/pay"[^\n]*RequireWebPurchase/);
+  it('결제·구독 화면이 모두 RequireWebPurchase 로 감싸여 있다', () => {
+    for (const path of ['pricing', 'subscription', 'payment\\/success', 'payment\\/fail',
+      'enterprise\\/pay', 'enterprise\\/pay\\/success', 'enterprise\\/pay\\/fail']) {
+      expect(app).toMatch(new RegExp(`path="\\/${path}"[^\\n]*RequireWebPurchase`));
+    }
   });
 
-  it('RequireWebPurchase 가 게이트를 실제로 본다', () => {
-    expect(app).toContain('if (!canShowPurchaseUi()) return <PurchaseUnavailable />;');
+  it('앱에서는 안내 화면 없이 홈으로 보낸다 (App Store 3.1.1 재반려 2026-12-04)', () => {
+    expect(app).toContain('if (!canShowPurchaseUi()) return <Navigate to="/" replace />;');
+    expect(app).not.toContain('PurchaseUnavailable');
   });
 });
 
@@ -98,6 +101,8 @@ describe('앱에서 감춰야 할 구독 유도 지점', () => {
     'components/player/SubscriptionGate.tsx',
     'components/player/PlaybackBlockedOverlay.tsx',
     'pages/ProfilePage.tsx',
+    'pages/BusinessRegisterPage.tsx',
+    'components/auth/BusinessSignupForm.tsx',
     'pages/BusinessPage.tsx',
     'pages/ServicePreviewPage.tsx',
   ];

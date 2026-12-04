@@ -2,7 +2,6 @@ import { Suspense, useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { canShowPurchaseUi } from '@/lib/purchaseGate';
-import PurchaseUnavailable from '@/components/PurchaseUnavailable';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { useTrackVisit } from '@/hooks/useTrackVisit';
 import { usePlayerStore } from '@/store/playerStore';
@@ -115,7 +114,9 @@ function RouteFallback() {
  * 구글/애플이 외부 결제 링크아웃을 금지하기 때문. 자세한 내용은 purchaseGate.ts.
  */
 function RequireWebPurchase({ children }: { children: React.ReactNode }) {
-  if (!canShowPurchaseUi()) return <PurchaseUnavailable />;
+  // 2026-12-04 App Store 3.1.1 재반려: "앱에서는 요금제 가입을 할 수 없어요" 안내 화면 자체가
+  // 유료 요금제가 있다는 근거로 쓰였다. 앱에서는 결제·구독 화면에 들어오면 조용히 홈으로 보낸다.
+  if (!canShowPurchaseUi()) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 
@@ -325,8 +326,8 @@ export default function App() {
                 <Route path="/sales-partners" element={<SalesPartnersPage />} />
 
                 {/* ---- 보호 (로그인 필요) ---- */}
-                <Route path="/payment/success" element={<RequireAuth><PaymentSuccessPage /></RequireAuth>} />
-                <Route path="/payment/fail" element={<RequireAuth><PaymentFailPage /></RequireAuth>} />
+                <Route path="/payment/success" element={<RequireAuth><RequireWebPurchase><PaymentSuccessPage /></RequireWebPurchase></RequireAuth>} />
+                <Route path="/payment/fail" element={<RequireAuth><RequireWebPurchase><PaymentFailPage /></RequireWebPurchase></RequireAuth>} />
                 {/* 아티스트 라우트는 공통 ArtistLayout 하위로 — 최상단 결제 제한 배너 항상 표시 */}
                 <Route element={<RequireAuth><ArtistLayout /></RequireAuth>}>
                   <Route path="/artist" element={<ArtistDashboardPage />} />
@@ -340,7 +341,7 @@ export default function App() {
                 <Route path="/brand/player/:brandId" element={<RequireAuth><BrandPlayerPage /></RequireAuth>} />
                 <Route path="/brand/announcer/:brandId" element={<RequireAuth><BrandAnnouncerPage /></RequireAuth>} />
                 <Route path="/library" element={<RequireAuth><LibraryPage /></RequireAuth>} />
-                <Route path="/subscription" element={<RequireAuth><SubscriptionPage /></RequireAuth>} />
+                <Route path="/subscription" element={<RequireAuth><RequireWebPurchase><SubscriptionPage /></RequireWebPurchase></RequireAuth>} />
                 <Route path="/pricing" element={<RequireAuth><RequireWebPurchase><PricingPage /></RequireWebPurchase></RequireAuth>} />
                 <Route path="/business/register" element={<RequireAuth><BusinessRegisterPage /></RequireAuth>} />
                 <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
@@ -350,8 +351,8 @@ export default function App() {
                 <Route path="/enterprise/hq" element={<RequireAuth><FranchiseHqDashboardPage /></RequireAuth>} />
                 <Route path="/enterprise/me" element={<RequireAuth><EnterpriseHqMePage /></RequireAuth>} />
                 <Route path="/enterprise/pay" element={<RequireAuth><RequireWebPurchase><EnterprisePayPage /></RequireWebPurchase></RequireAuth>} />
-                <Route path="/enterprise/pay/success" element={<RequireAuth><EnterprisePaySuccessPage /></RequireAuth>} />
-                <Route path="/enterprise/pay/fail" element={<RequireAuth><EnterprisePayFailPage /></RequireAuth>} />
+                <Route path="/enterprise/pay/success" element={<RequireAuth><RequireWebPurchase><EnterprisePaySuccessPage /></RequireWebPurchase></RequireAuth>} />
+                <Route path="/enterprise/pay/fail" element={<RequireAuth><RequireWebPurchase><EnterprisePayFailPage /></RequireWebPurchase></RequireAuth>} />
                 <Route path="/enterprise/ops" element={<RequireAuth><EnterpriseHqOpsPage /></RequireAuth>} />
                 <Route path="/enterprise/operations/stores" element={<RequireAuth><EnterpriseOpsStoresPage /></RequireAuth>} />
                 <Route path="/enterprise/operations/stores/:storeId" element={<RequireAuth><EnterpriseOpsStoreDetailPage /></RequireAuth>} />
