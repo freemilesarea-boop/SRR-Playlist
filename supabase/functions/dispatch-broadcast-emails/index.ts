@@ -9,7 +9,7 @@
 //   { test: true, subject, body_html, email_kind, to? } — 관리자 본인(또는 to)에게 테스트 1건
 //   { health: true }                                 — 진단 (관리자)
 //
-// 인증: admin Bearer JWT 또는 x-cron-secret (예약 발송 cron). 미러: dispatch-admin-notifications.
+// 인증: admin Bearer JWT 또는 x-cron-secret (예약 발송 cron) 또는 x-ops-token (1회용, drain 전용). 미러: dispatch-admin-notifications.
 // Resend 미설정/오류 시 job.status='failed' + last_error 기록.
 
 // deno-lint-ignore-file no-explicit-any
@@ -22,7 +22,7 @@ const RESEND_FROM_FALLBACK = '듣다 <no-reply@deudda.com>';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-secret',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-secret, x-ops-token',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
@@ -148,7 +148,20 @@ serve(async (req) => {
 
   // 인증: cron secret 또는 admin Bearer
   const cronSecret = req.headers.get('x-cron-secret') ?? '';
-  const isCron = env.CRON_SECRET.length > 0 && cronSecret === env.CRON_SECRET;
+  let isCron = env.CRON_SECRET.length > 0 && cronSecret === env.CRON_SECRET;
+
+  // 운영 1회용 토큰(ops_export_tokens, purpose='broadcast_drain', 10분 이내 미사용) — drain 전용.
+  // SQL(pg_net)에서 토큰을 만들고 같은 문장에서 보낸다. cron 과 같은 권한(테스트 발송 불가).
+  const opsToken = req.headers.get('x-ops-token') ?? '';
+  if (!isCron && /^[0-9a-f-]{36}$/i.test(opsToken)) {
+    const { data: claimed } = await sbAdmin.from('ops_export_tokens')
+      .update({ used_at: new Date().toISOString() })
+      .eq('token', opsToken).eq('purpose', 'broadcast_drain').is('used_at', null)
+      .gte('created_at', new Date(Date.now() - 10 * 60 * 1000).toISOString())
+      .select('token');
+    if (!claimed || claimed.length !== 1) return json({ error: 'unauthorized' }, 401);
+    isCron = true;
+  }
 
   let callerEmail = '';
   if (!isCron) {
