@@ -38,6 +38,7 @@ export default function SettlementTab({
   const latest = latestSettlement(settlements);
   const headline = latest ? payoutOrCarry(latest) : null;
   const verified = payout?.verification_status === 'verified';
+  const piiIncomplete = payoutMasked != null && !payoutMasked.is_pii_complete;
 
   return (
     <div className="space-y-5">
@@ -83,8 +84,15 @@ export default function SettlementTab({
         <SectionHeader title="정산 계좌" desc="등록한 계좌와 세금 정보로 정산금이 지급됩니다." />
         {loading ? (
           <div className="h-24 animate-pulse rounded-2xl bg-bg-card" />
-        ) : verified ? (
+        ) : verified && !piiIncomplete ? (
           <VerifiedPayoutSummary payout={payout} masked={payoutMasked} />
+        ) : verified ? (
+          // 구 폼으로 계좌만 등록한 아티스트 — 계좌는 확인됐지만 실명·주민번호·원천징수 동의가
+          // 없어 지급이 보류된다. 안내 카드만 두면 입력할 곳이 없으니 폼을 함께 보여준다.
+          <>
+            <VerifiedPayoutSummary payout={payout} masked={payoutMasked} />
+            <PayoutAccountSection payout={payout} masked={payoutMasked} onSubmitted={onPayoutSubmitted} />
+          </>
         ) : (
           <PayoutAccountSection payout={payout} masked={payoutMasked} onSubmitted={onPayoutSubmitted} />
         )}
