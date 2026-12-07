@@ -285,7 +285,7 @@ export function VerifiedPayoutSummary({
           </p>
           <p className="text-[11px] text-slate-700 dark:text-amber-100/80">
             계좌는 등록됐지만 실명·주민등록번호·원천징수 동의가 없어 <strong>정산금 지급이 보류</strong>됩니다.
-            아래 정산 탭에서 마저 입력해주세요.
+            정산 탭의 입력 칸에서 마저 입력해주세요.
           </p>
           <p className="mt-0.5 truncate text-[11px] text-slate-600 dark:text-amber-100/60">
             {payout.bank_name} · {masked} · {payout.account_holder}
@@ -543,7 +543,9 @@ export function PayoutAccountSection({
       // 입력 RRN/계좌 즉시 폐기 (메모리에 남기지 않음)
       setResidentNumber('');
       setAccountNumber('');
-      toast.success('정산 계좌가 등록됐어요. 관리자 확인 후 업로드가 활성화됩니다.');
+      toast.success(piiOnly
+        ? '정산 정보가 등록됐어요. 관리자 확인 후 정산금이 지급돼요.'
+        : '정산 계좌가 등록됐어요. 관리자 확인 후 업로드가 활성화됩니다.');
       await onSubmitted();
     } catch (e) {
       const msg = friendlyError(e, '계좌 등록 실패');
@@ -554,15 +556,20 @@ export function PayoutAccountSection({
     }
   }
 
-  const title =
-    status === 'pending'
+  // 계좌는 확인됐지만 지급 정보(실명·주민번호·원천징수 동의)가 빠진 경우
+  const piiOnly = status === 'verified';
+
+  const title = piiOnly
+    ? '정산 정보를 마저 입력해주세요'
+    : status === 'pending'
       ? '관리자 계좌 확인 대기 중입니다'
       : status === 'rejected'
         ? '계좌 확인이 반려되었습니다'
         : '정산 계좌를 등록해주세요';
 
-  const description =
-    status === 'pending'
+  const description = piiOnly
+    ? '계좌는 확인됐어요. 실명·주민등록번호·원천징수 동의를 입력하면 정산금이 지급돼요. 계좌번호도 한 번 더 입력해주세요.'
+    : status === 'pending'
       ? '등록하신 계좌가 관리자 확인 중입니다. 평균 1영업일 이내 처리됩니다.'
       : status === 'rejected'
         ? '아래 사유를 확인하고 정확한 정보로 다시 등록해주세요.'
