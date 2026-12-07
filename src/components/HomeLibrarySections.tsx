@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Play, ChevronRight } from 'lucide-react';
 import {
   fetchContinueListening,
   fetchRecentlyPlayedTracks,
@@ -12,12 +10,32 @@ import { useGateStore } from '@/store/gateStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { isPlayableUrl } from '@/lib/audio';
 import { filterPlayableTracks, getTrackPlaybackState } from '@/lib/trackPlayability';
-import TrackStateBadge from '@/components/TrackStateBadge';
-import type { TrackRow } from '@/types/db';
-import AutoCover from '@/components/AutoCover';
+import type { PlaylistRow, TrackRow } from '@/types/db';
+import type { HomeFilter } from '@/lib/homeFilters';
+import {
+  HomeSection,
+  ShelfHeader,
+  ShelfItem,
+  ShelfRow,
+  SquareButtonCard,
+  SquareLinkCard,
+} from '@/components/home/HomeShelf';
 import { toast } from '@/store/toastStore';
 
-export default function HomeLibrarySections() {
+interface Props {
+  /** 최근 들은 플레이리스트 (HomePage 가 이미 불러온 것) */
+  recentPlaylists?: PlaylistRow[];
+  counts?: Map<string, { total: number; playable: number }>;
+  covers?: Map<string, string>;
+  /** 홈 필터 칩. '전체'가 아니면 곡 카드(이어듣기·최근 곡)는 빼고 플레이리스트만 거른 것을 보인다. */
+  filter?: HomeFilter;
+}
+
+/**
+ * 홈 "이어 듣기" 줄 — 이어듣기 카드 + 최근 들은 플레이리스트 + 최근 들은 곡.
+ * 재생 로직(play / continuePlay)은 리뉴얼 전 그대로다. 바뀐 것은 그리는 모양뿐.
+ */
+export default function HomeLibrarySections({ recentPlaylists, counts, covers, filter = 'all' }: Props) {
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const setQueue = usePlayerStore((s) => s.setQueue);
   const currentTrackId = usePlayerStore((s) => s.queue[s.index]?.id);
@@ -102,109 +120,76 @@ export default function HomeLibrarySections() {
     }
   }
 
-  if (loading) return null;
-  if (!cont?.track && recent.length === 0) return null;
+  const playlists = recentPlaylists ?? [];
+  const showTrackCards = filter === 'all';
+  if (loading && playlists.length === 0) return null;
+  const hasCont = showTrackCards && !!cont?.track;
+  const trackCards = showTrackCards ? recent.slice(0, 12) : [];
+  if (!hasCont && playlists.length === 0 && trackCards.length === 0) return null;
+
+  const contProgress =
+    cont && cont.duration_sec && cont.duration_sec > 0
+      ? Math.min(100, (cont.position_sec / cont.duration_sec) * 100)
+      : 0;
 
   return (
-    <>
-      {/* 이어듣기 */}
-      {cont?.track && (
-        <section className="space-y-2">
-          <h2 className="px-0.5 text-xs font-bold uppercase tracking-wider text-accent">
-            이어듣기
-          </h2>
-          <button
-            onClick={() => continuePlay(cont)}
-            className="group relative flex w-full items-center gap-3 overflow-hidden rounded-2xl bg-bg-card p-3 shadow-card ring-1 ring-line/10 transition hover:-translate-y-0.5"
-          >
-            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl ring-1 ring-line/10">
-              <AutoCover
-                title={cont.track.title}
-                category={cont.track.genre}
-                imageUrl={cont.track.cover_url}
-                size="sm"
+    <HomeSection label="이어 듣기">
+      <ShelfHeader
+        title="이어 듣기"
+        description="최근에 재생한 플레이리스트를 이어서 들어요"
+        seeAllHref="/library"
+      />
+      <ShelfRow>
+        {hasCont && cont?.track && (
+          <ShelfItem>
+            <SquareButtonCard
+              onClick={() => continuePlay(cont)}
+              ariaLabel={`${cont.track.title} 이어서 듣기`}
+              title={cont.track.title}
+              description={`이어서 듣기 · ${cont.track.artist ?? '—'}`}
+              category={cont.track.genre}
+              imageUrl={cont.track.cover_url}
+              progress={contProgress}
+              active={currentTrackId === cont.track.id}
+            />
+          </ShelfItem>
+        )}
+        {playlists.slice(0, 12).map((p) => {
+          const c = counts?.get(p.id);
+          const noAudio = c && c.total > 0 && c.playable === 0;
+          return (
+            <ShelfItem key={`pl-${p.id}`}>
+              <SquareLinkCard
+                to={`/playlist/${p.id}`}
+                title={p.title}
+                description={c ? `플레이리스트 · 곡 ${c.playable}개` : '플레이리스트'}
+                category={p.category}
+                imageUrl={covers?.get(p.id) ?? p.thumbnail_url}
+                badge={noAudio ? '음원 준비중' : null}
               />
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-white shadow-lift ring-1 ring-white/15" style={{ boxShadow: '0 6px 18px rgb(var(--color-accent) / 0.5)' }}>
-                  <Play size={14} fill="currentColor" className="ml-0.5" />
-                </span>
-              </div>
-            </div>
-            <div className="min-w-0 flex-1 text-left">
-              <p className="truncate text-sm font-bold">{cont.track.title}</p>
-              <p className="truncate text-xs text-ink-mute">{cont.track.artist ?? '—'}</p>
-              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-ink/10">
-                <div
-                  className="h-full rounded-full bg-accent"
-                  style={{
-                    width: `${
-                      cont.duration_sec && cont.duration_sec > 0
-                        ? Math.min(100, (cont.position_sec / cont.duration_sec) * 100)
-                        : 0
-                    }%`,
-                  }}
-                />
-              </div>
-            </div>
-            <span className="shrink-0 rounded-full bg-accent px-3 py-1.5 text-[11px] font-bold text-white shadow-card ring-1 ring-white/15">
-              이어듣기
-            </span>
-          </button>
-        </section>
-      )}
-
-      {/* 최근 들은 음악 */}
-      {recent.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-end justify-between px-0.5">
-            <h2 className="text-lg font-bold tracking-tight sm:text-xl">최근 들은 음악</h2>
-            <Link to="/library" className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent hover:underline">
-              전체 보기
-              <ChevronRight size={12} />
-            </Link>
-          </div>
-          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 no-scrollbar sm:-mx-6 sm:px-6">
-            {recent.map((t, i) => {
-              const state = getTrackPlaybackState(t);
-              const playable = state === 'ready';
-              return (
-                <button
-                  key={t.id}
-                  onClick={playable ? () => play(recent, i) : undefined}
-                  aria-disabled={!playable}
-                  title={!playable ? '재생할 수 없는 트랙입니다' : undefined}
-                  className={`group w-28 shrink-0 space-y-1.5 text-left sm:w-32 ${
-                    playable ? '' : 'cursor-not-allowed opacity-[0.55]'
-                  }`}
-                >
-                  <div className="relative aspect-square overflow-hidden rounded-xl bg-bg-card shadow-card ring-1 ring-line/10 transition group-hover:-translate-y-0.5">
-                    <AutoCover title={t.title} category={t.genre} imageUrl={t.cover_url} size="sm" />
-                    {playable && (
-                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity group-hover:opacity-100">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-white shadow-lift ring-1 ring-white/15" style={{ boxShadow: '0 6px 18px rgb(var(--color-accent) / 0.5)' }}>
-                          <Play size={14} fill="currentColor" className="ml-0.5" />
-                        </span>
-                      </div>
-                    )}
-                    {!playable && (
-                      <span className="absolute left-1.5 top-1.5">
-                        <TrackStateBadge state={state} variant="pill" />
-                      </span>
-                    )}
-                  </div>
-                  <p
-                    className={`truncate px-0.5 text-xs font-semibold ${
-                      currentTrackId === t.id ? 'text-accent' : ''
-                    }`}
-                  >
-                    {t.title}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-    </>
+            </ShelfItem>
+          );
+        })}
+        {trackCards.map((t, i) => {
+          const state = getTrackPlaybackState(t);
+          const playable = state === 'ready';
+          return (
+            <ShelfItem key={`tr-${t.id}`}>
+              <SquareButtonCard
+                onClick={playable ? () => play(recent, i) : undefined}
+                disabledReason="재생할 수 없는 트랙입니다"
+                ariaLabel={`${t.title} 재생`}
+                title={t.title}
+                description={`곡 · ${t.artist ?? '—'}`}
+                category={t.genre}
+                imageUrl={t.cover_url}
+                active={currentTrackId === t.id}
+                badge={playable ? null : '재생 불가'}
+              />
+            </ShelfItem>
+          );
+        })}
+      </ShelfRow>
+    </HomeSection>
   );
 }

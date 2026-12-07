@@ -8,7 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Megaphone, ChevronRight, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { listNoticePosts, formatNoticeDate, pickHomeNotice, type NoticePostSummary } from '@/lib/noticePostsApi';
 
 const DISMISS_KEY = 'deudda.homeNotice.dismissedNo';
@@ -40,19 +40,18 @@ export default function HomeNoticeBar() {
   }
 
   return (
-    <div className="flex items-center gap-2 rounded-xl bg-bg-card px-3 py-2 ring-1 ring-line/10" role="region" aria-label="최신 공지">
-      <Megaphone size={15} className="shrink-0 text-accent" aria-hidden />
-      <Link to={`/notice/${notice.no}`} className="group flex min-w-0 flex-1 items-center gap-2">
-        <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent">{notice.category}</span>
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium group-hover:text-accent">{notice.title}</span>
-        <span className="hidden shrink-0 text-[11px] text-ink-dim sm:inline">{formatNoticeDate(notice.published_at)}</span>
+    <div className="flex h-10 items-center gap-3 rounded-lg bg-bg-card px-4 text-[13px]" role="region" aria-label="최신 공지">
+      <span className="shrink-0 font-semibold text-ink">{notice.category || '공지'}</span>
+      <Link to={`/notice/${notice.no}`} className="min-w-0 flex-1 truncate text-ink-mute hover:text-ink">
+        {notice.title}
+        <span className="ml-2 hidden text-ink-dim sm:inline">{formatNoticeDate(notice.published_at)}</span>
       </Link>
-      <Link to="/notice" className="hidden shrink-0 items-center text-[11px] font-semibold text-ink-mute hover:text-ink sm:inline-flex">
-        전체 <ChevronRight size={12} />
+      <Link to={`/notice/${notice.no}`} className="shrink-0 font-semibold text-ink-mute hover:text-ink">
+        자세히
       </Link>
       <button type="button" onClick={dismiss} aria-label="공지 닫기" title="이 공지 닫기"
-        className="shrink-0 rounded p-1 text-ink-dim hover:bg-bg-hover hover:text-ink">
-        <X size={13} />
+        className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-dim hover:bg-bg-hover hover:text-ink">
+        <X size={14} />
       </button>
     </div>
   );

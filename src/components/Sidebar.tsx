@@ -5,11 +5,6 @@ import SidebarLibrarySection from '@/components/SidebarLibrarySection';
 import { sidebarNavItems } from '@/lib/appNav';
 import { NAV_ICONS } from '@/components/navIcons';
 
-/** mono 2자리 인덱스 — DEUDDA Product spec p02/p07 sidebar 의 NAV 01/02/.. 표기 */
-function navNo(i: number): string {
-  return String(i + 1).padStart(2, '0');
-}
-
 export default function Sidebar() {
   const isCurator = useAuthStore((s) => s.profile?.is_curator ?? false);
   // 앱에서는 이 사이드바 자체를 index.css(.native-shell)가 숨긴다 — 하단탭이 대신한다.
@@ -20,37 +15,29 @@ export default function Sidebar() {
       <div className="px-5 pt-5 pb-4">
         <Link to="/" className="inline-flex items-center gap-2.5 group">
           <BrandLogo size={28} className="transition-transform group-hover:scale-105" fallbackColorClass="text-white" />
-          <span className="text-[17px] font-extrabold tracking-tight text-black">DEUDDA<span className="text-accent">.</span></span>
+          <span className="text-[17px] font-extrabold tracking-tight text-ink">DEUDDA<span className="text-accent">.</span></span>
         </Link>
       </div>
 
-      {/* NAVIGATE eyebrow — DEUDDA spec mono caps */}
-      <p className="px-5 pb-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-dim">
-        Navigate
-      </p>
-
       <div className="flex-1 overflow-y-auto">
         <nav className="space-y-0.5 px-3 py-1">
-          {navItems.map(({ to, label, icon, end }, idx) => {
+          {navItems.map(({ to, label, icon, end }) => {
             const Icon = NAV_ICONS[icon];
             return (
             <NavLink key={to} to={to} end={end}>
               {({ isActive }) => (
                 <span
-                  className={`relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors duration-smooth ${
+                  className={`relative flex h-11 items-center gap-3 rounded-lg px-3 text-[14px] font-semibold transition-colors duration-smooth ${
                     isActive
-                      ? 'bg-accent/15 text-accent'
+                      ? 'bg-bg-hover text-ink'
                       : 'text-ink-mute hover:bg-bg-hover hover:text-ink'
                   }`}
                 >
                   {isActive && (
                     <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r-full bg-accent" />
                   )}
-                  <Icon size={18} strokeWidth={isActive ? 2.4 : 2} />
+                  <Icon size={18} strokeWidth={isActive ? 2.4 : 2} className={isActive ? 'text-accent' : undefined} />
                   <span className="flex-1">{label}</span>
-                  <span className={`font-mono text-[10px] tracking-wider ${isActive ? 'text-accent' : 'text-ink-dim'}`}>
-                    {navNo(idx)}
-                  </span>
                 </span>
               )}
             </NavLink>
