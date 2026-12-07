@@ -543,9 +543,12 @@ export function PayoutAccountSection({
       // 입력 RRN/계좌 즉시 폐기 (메모리에 남기지 않음)
       setResidentNumber('');
       setAccountNumber('');
-      toast.success(piiOnly
-        ? '정산 정보가 등록됐어요. 관리자 확인 후 정산금이 지급돼요.'
-        : '정산 계좌가 등록됐어요. 관리자 확인 후 업로드가 활성화됩니다.');
+      // 0579: 확인된 계좌에 정보만 채우면(실명 = 예금주, 계좌 그대로) 서버가 '확인 완료'를 유지한다.
+      toast.success(res.verification_status === 'verified'
+        ? '정산 정보가 등록됐어요. 다음 정산부터 지급돼요.'
+        : piiOnly
+          ? '정산 정보가 등록됐어요. 관리자 확인 후 정산금이 지급돼요.'
+          : '정산 계좌가 등록됐어요. 관리자 확인 후 업로드가 활성화됩니다.');
       await onSubmitted();
     } catch (e) {
       const msg = friendlyError(e, '계좌 등록 실패');
@@ -568,7 +571,7 @@ export function PayoutAccountSection({
         : '정산 계좌를 등록해주세요';
 
   const description = piiOnly
-    ? '계좌는 확인됐어요. 실명·주민등록번호·원천징수 동의를 입력하면 정산금이 지급돼요. 계좌번호도 한 번 더 입력해주세요.'
+    ? '계좌는 확인됐어요. 실명·주민등록번호·원천징수 동의를 입력하면 정산금이 지급돼요. 계좌번호도 한 번 더 입력해주세요. 실명이 예금주와 같고 계좌가 그대로면 바로 반영돼요.'
     : status === 'pending'
       ? '등록하신 계좌가 관리자 확인 중입니다. 평균 1영업일 이내 처리됩니다.'
       : status === 'rejected'
