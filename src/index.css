@@ -542,6 +542,16 @@ input[type='radio'] {
      네이티브 셸은 폭이 넓어도 하단탭을 쓰므로 위의 .native-shell .app-player 가
      이 값을 다시 덮는다. */
   .app-player {
-    bottom: 1rem;
+    /* 리뉴얼: 데스크톱 웹은 높이 88 재생 바가 화면 바닥에 붙는다. */
+    bottom: 0;
   }
+}
+
+/* 앱(네이티브 셸)은 폭이 넓은 매장 태블릿이어도 하단탭 + 미니 플레이어를 쓴다.
+   데스크톱 재생 바(.player-desktop)는 웹 전용. */
+.native-shell .player-mini {
+  display: block !important;
+}
+.native-shell .player-desktop {
+  display: none !important;
 }

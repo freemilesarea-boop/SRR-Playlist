@@ -3919,25 +3919,27 @@ export default function Player() {
         playsInline
       />
 
-      {/* Mini player — 모바일은 BottomNav 위, 데스크탑은 사이드바 우측 영역 중앙 */}
+      {/* 재생 바 (리뉴얼).
+          - 모바일·앱: 하단탭 위 미니 플레이어(높이 약 60). 앱(.native-shell)은 폭이 넓어도 이쪽만 쓴다(index.css).
+          - 데스크톱 웹: 사이드바 오른쪽 전체 폭, 높이 88 의 재생 바.
+          두 모양 모두 위에 있는 기존 함수(handlePlayBtn / handlePrev / handleNext / onSeek / setVolume …)만
+          부른다. 오디오 엘리먼트·재생 상태·복구 로직은 바뀌지 않았다 — 바뀐 것은 그리는 모양뿐. */}
       <div ref={playerBarRef as React.RefObject<HTMLDivElement>}
-        className="app-player fixed inset-x-0 z-20 mx-auto max-w-3xl pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] lg:left-60 lg:right-0 lg:max-w-[min(960px,calc(100vw-15rem-4rem))] lg:px-6">
+        className="app-player fixed inset-x-0 z-20 mx-auto max-w-3xl pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] lg:left-60 lg:right-0 lg:max-w-none lg:px-6">
+        <div className="player-mini lg:hidden">
         <button
           onClick={() => setExpanded(true)}
-          className="group relative flex w-full items-center gap-3 overflow-hidden rounded-2xl glass-strong p-2.5 transition duration-smooth ease-emphasized hover:-translate-y-0.5"
+          className="group relative flex h-[60px] w-full items-center gap-3 overflow-hidden rounded-xl bg-bg-card px-2 shadow-elevated ring-1 ring-line/10"
+          aria-label="플레이어 크게 보기"
         >
-          <div
-            className="pointer-events-none absolute inset-0 opacity-10"
-            style={gradientStyle(playlist?.category || current.title)}
-          />
-          {/* DEUDDA — 상단 진행도 hairline (재생 중 시각적 alive 신호) */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-white/5">
+          {/* 진행도 — 카드 아래쪽 얇은 선 */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-ink/10">
             <div
               className="h-full bg-accent transition-[width] duration-200 ease-out"
               style={{ width: duration > 0 ? `${Math.min(100, (currentTime / duration) * 100)}%` : '0%' }}
             />
           </div>
-          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg ring-1 ring-line/15">
+          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md">
             <AutoCover
               title={current.title}
               category={playlist?.category}
@@ -3946,12 +3948,12 @@ export default function Player() {
             />
           </div>
           <div className="relative min-w-0 flex-1 text-left">
-            <p className="flex items-center gap-1 truncate text-sm font-semibold">
-              {!playable && <AlertCircle size={11} className="shrink-0 text-yellow-300" />}
+            <p className="flex items-center gap-1 truncate text-[14px] font-semibold text-ink">
+              {!playable && <AlertCircle size={11} className="shrink-0 text-yellow-500" />}
               {crossfading && <Activity size={11} className="shrink-0 animate-pulse text-accent" />}
               {current.title}
             </p>
-            <p className="truncate text-xs text-ink-mute">
+            <p className="truncate text-[12px] text-ink-dim">
               {!playable ? '음원 준비중' : (current.artist ?? '—')}
             </p>
           </div>
@@ -3960,12 +3962,11 @@ export default function Player() {
               e.stopPropagation();
               handlePlayBtn();
             }}
-            className="relative flex h-10 w-10 items-center justify-center rounded-full bg-accent text-white ring-1 ring-white/15 transition duration-smooth ease-emphasized hover:scale-105 hover:bg-accent-soft disabled:opacity-50"
-            style={{ boxShadow: '0 10px 28px rgb(var(--color-accent) / 0.50), 0 4px 10px rgba(0,0,0,0.40)' }}
+            className="relative flex h-10 w-10 items-center justify-center rounded-full bg-accent text-white transition-colors hover:bg-accent-soft disabled:opacity-50"
             aria-label={playing ? '일시정지' : '재생'}
             disabled={errored}
           >
-            {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
+            {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" className="ml-0.5" />}
           </button>
           {/* 0078 — 미니 플레이어 볼륨 버튼 (popover 는 outer button 밖에 sibling 으로) */}
           <button
@@ -3998,7 +3999,6 @@ export default function Player() {
           >
             <SkipForward size={18} />
           </button>
-          <ChevronUp size={18} className="relative mr-1 text-ink-dim sm:hidden" />
         </button>
         {/* 0078 — 볼륨 popover: outer button 외부 sibling 으로 (overflow-hidden 회피) */}
         {volumePopover && (
@@ -4040,16 +4040,119 @@ export default function Player() {
             기기 측면 <b>볼륨 ↑↓ 하드웨어 버튼</b> 으로 조절해주세요.
           </div>
         )}
-        <div className="relative mx-2 mt-1.5 h-1 rounded-full bg-ink/10">
-          <div
-            className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-200"
-            style={{
-              width: duration ? `${Math.min(100, (currentTime / duration) * 100)}%` : '0%',
-              background:
-                'linear-gradient(90deg, rgb(var(--color-accent-soft)) 0%, rgb(var(--color-accent)) 100%)',
-              boxShadow: '0 0 14px rgb(var(--color-accent) / 0.6)',
-            }}
-          />
+        </div>
+
+        {/* 데스크톱 재생 바 — 왼쪽 곡 정보 · 가운데 재생 조작+진행 · 오른쪽 볼륨·대기열 */}
+        <div className="player-desktop -mx-6 hidden h-[88px] items-center gap-6 border-t border-line/10 bg-bg px-6 lg:flex">
+          <div className="flex w-[28%] min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              className="h-14 w-14 shrink-0 overflow-hidden rounded-md"
+              aria-label="플레이어 크게 보기"
+            >
+              <AutoCover title={current.title} category={playlist?.category} imageUrl={current.cover_url} size="sm" />
+            </button>
+            <div className="min-w-0">
+              <p className="flex items-center gap-1 truncate text-[14px] font-semibold text-ink">
+                {!playable && <AlertCircle size={12} className="shrink-0 text-yellow-500" />}
+                {crossfading && <Activity size={12} className="shrink-0 animate-pulse text-accent" />}
+                {current.title}
+              </p>
+              <p className="truncate text-[13px] text-ink-dim">
+                {!playable ? '음원 준비중' : (current.artist ?? '—')}
+              </p>
+            </div>
+            <span className="shrink-0 text-ink-mute">
+              <TrackLikeButton trackId={current.id} track={current} size={16} stopPropagation={false} />
+            </span>
+          </div>
+
+          <div className="mx-auto flex max-w-[640px] flex-1 flex-col items-center gap-1">
+            <div className="flex items-center gap-5">
+              <button
+                type="button"
+                onClick={() => setShuffle(!shuffle)}
+                className={`p-1 transition-colors ${shuffle ? 'text-accent' : 'text-ink-mute hover:text-ink'}`}
+                aria-label="셔플"
+                aria-pressed={shuffle}
+              >
+                <Shuffle size={18} />
+              </button>
+              <button type="button" onClick={handlePrev} className="p-1 text-ink-mute hover:text-ink" aria-label="이전 곡">
+                <SkipBack size={20} fill="currentColor" />
+              </button>
+              <button
+                type="button"
+                onClick={handlePlayBtn}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-white transition-colors hover:bg-accent-soft disabled:opacity-50"
+                aria-label={playing ? '일시정지' : '재생'}
+                disabled={errored}
+              >
+                {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
+              </button>
+              <button type="button" onClick={handleNext} className="p-1 text-ink-mute hover:text-ink" aria-label="다음 곡">
+                <SkipForward size={20} fill="currentColor" />
+              </button>
+              <button
+                type="button"
+                onClick={cycleRepeat}
+                className={`p-1 transition-colors ${repeat !== 'off' ? 'text-accent' : 'text-ink-mute hover:text-ink'}`}
+                aria-label="반복"
+              >
+                {repeat === 'one' ? <Repeat1 size={18} /> : <Repeat size={18} />}
+              </button>
+            </div>
+            <div className="flex w-full items-center gap-2 text-[11px] tabular-nums text-ink-dim">
+              <span className="w-10 shrink-0 text-right">{formatTime(currentTime)}</span>
+              <input
+                type="range"
+                min={0}
+                max={duration || 0}
+                value={currentTime}
+                onChange={onSeek}
+                step={0.1}
+                aria-label="재생 위치"
+                disabled={!playable || !duration}
+                style={{
+                  ['--progress' as string]: duration ? `${(currentTime / duration) * 100}%` : '0%',
+                }}
+                className="seekbar-accent flex-1"
+              />
+              <span className="w-10 shrink-0">{formatTime(duration)}</span>
+            </div>
+          </div>
+
+          <div className="flex w-[28%] items-center justify-end gap-2 text-ink-mute">
+            <button
+              type="button"
+              onClick={() => {
+                setExpanded(true);
+                setShowQueue(true);
+              }}
+              className="p-1.5 hover:text-ink"
+              aria-label="대기열"
+            >
+              <ListMusic size={18} />
+            </button>
+            <button type="button" onClick={toggleMute} className="p-1.5 hover:text-ink" aria-label={volume === 0 ? '음소거 해제' : '음소거'}>
+              {volume === 0 ? <VolumeX size={18} /> : volume < 0.5 ? <Volume1 size={18} /> : <Volume2 size={18} />}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={volume}
+              onChange={(e) => setVolume(Number(e.target.value))}
+              aria-label="볼륨"
+              style={{ ['--progress' as string]: `${volume * 100}%` }}
+              className="seekbar-accent w-24"
+            />
+            <button type="button" onClick={() => setExpanded(true)} className="p-1.5 hover:text-ink" aria-label="플레이어 크게 보기">
+              <ChevronUp size={18} />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -4071,7 +4174,7 @@ export default function Player() {
               <ChevronDown size={20} />
             </button>
             <div className="text-center">
-              <p className="text-[11px] uppercase tracking-wider text-white/60">
+              <p className="text-[11px] uppercase tracking-wider text-ink-mute">
                 {playlist?.title ?? '재생 중'}
               </p>
               {crossfadeEnabled && crossfadeSeconds > 0 && (
@@ -4107,12 +4210,12 @@ export default function Player() {
             </div>
 
             <div className="w-full max-w-xs text-center">
-              <h2 className="text-2xl font-extrabold tracking-tight text-white">
+              <h2 className="text-2xl font-extrabold tracking-tight text-ink">
                 {current.title}
               </h2>
-              <p className="mt-1 text-sm text-white/70">{current.artist ?? '—'}</p>
+              <p className="mt-1 text-sm text-ink-mute">{current.artist ?? '—'}</p>
               <div className="mt-3 flex items-center justify-center gap-2">
-                <span className="rounded-full bg-white/10 ring-1 ring-white/15 backdrop-blur">
+                <span className="rounded-full bg-ink/5 ring-1 ring-line/15 backdrop-blur">
                   <TrackLikeButton
                     trackId={current.id}
                     track={current}
@@ -4127,9 +4230,9 @@ export default function Player() {
                   targetType="track"
                   targetId={current.id}
                   variant="icon"
-                  className="border-0 bg-white/10 backdrop-blur ring-white/15 text-white/90 hover:text-white"
+                  className="border-0 bg-ink/5 backdrop-blur ring-line/15 text-ink hover:text-ink"
                 />
-                <AddToPlaylistButton trackId={current.id} variant="player" />
+                <AddToPlaylistButton trackId={current.id} variant="player" className="!bg-ink/5 !text-ink !ring-line/15" />
                 {/* 음원 신고 (App Store 지침 1.2 — 아티스트가 올린 콘텐츠) */}
                 <ReportButton targetType="track" targetId={current.id} targetName={`${current.title}${current.artist ? ` — ${current.artist}` : ''}`} variant="player" />
                 {/* X6.72 — 매장 모드 1-click 제외 (business 플랜만, 클라이언트 가드는 컴포넌트 내부) */}
@@ -4157,7 +4260,7 @@ export default function Player() {
                 }}
                 className="seekbar-accent"
               />
-              <div className="flex justify-between text-[11px] text-white/60">
+              <div className="flex justify-between text-[11px] text-ink-mute">
                 <span>{formatTime(currentTime)}</span>
                 <span>{formatTime(duration)}</span>
               </div>
@@ -4166,12 +4269,12 @@ export default function Player() {
             <div className="flex items-center gap-6">
               <button
                 onClick={() => setShuffle(!shuffle)}
-                className={`p-2 transition ${shuffle ? 'text-accent' : 'text-white/60 hover:text-white'}`}
+                className={`p-2 transition ${shuffle ? 'text-accent' : 'text-ink-mute hover:text-ink'}`}
                 aria-label="셔플"
               >
                 <Shuffle size={20} />
               </button>
-              <button onClick={handlePrev} className="p-2 text-white" aria-label="이전 곡">
+              <button onClick={handlePrev} className="p-2 text-ink" aria-label="이전 곡">
                 <SkipBack size={28} fill="currentColor" />
               </button>
               <button
@@ -4186,19 +4289,19 @@ export default function Player() {
                   <Play size={26} fill="currentColor" className="ml-0.5" />
                 )}
               </button>
-              <button onClick={handleNext} className="p-2 text-white" aria-label="다음 곡">
+              <button onClick={handleNext} className="p-2 text-ink" aria-label="다음 곡">
                 <SkipForward size={28} fill="currentColor" />
               </button>
               <button
                 onClick={cycleRepeat}
-                className={`p-2 transition ${repeat !== 'off' ? 'text-accent' : 'text-white/60 hover:text-white'}`}
+                className={`p-2 transition ${repeat !== 'off' ? 'text-accent' : 'text-ink-mute hover:text-ink'}`}
                 aria-label="반복"
               >
                 {repeat === 'one' ? <Repeat1 size={20} /> : <Repeat size={20} />}
               </button>
             </div>
 
-            <div className="flex w-full max-w-xs items-center gap-2 text-white/60">
+            <div className="flex w-full max-w-xs items-center gap-2 text-ink-mute">
               <button onClick={toggleMute} aria-label={volume === 0 ? '음소거 해제' : '음소거'}>
                 {volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
               </button>
@@ -4218,7 +4321,7 @@ export default function Player() {
             <div className="absolute inset-0 z-10 flex flex-col bg-bg/95 backdrop-blur-2xl pt-safe pb-safe animate-slide-up">
               <div className="flex items-center justify-between border-b border-line/10 px-5 py-3">
                 <div>
-                  <p className="text-[11px] uppercase tracking-wider text-white/60">재생 중</p>
+                  <p className="text-[11px] uppercase tracking-wider text-ink-mute">재생 중</p>
                   <h3 className="text-base font-semibold">{playlist?.title ?? '대기열'}</h3>
                 </div>
                 <button
