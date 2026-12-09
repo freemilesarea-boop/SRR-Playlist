@@ -107,11 +107,18 @@ describe('nativeMenuSections', () => {
     expect(menuPaths({ ...menuBase, storeAccount: true })).toContain('/brand');
   });
 
-  it('매장·결제 화면도 전체 메뉴에서 닿는다', () => {
+  it('매장 화면은 전체 메뉴에서 닿는다', () => {
     const paths = menuPaths({ ...menuBase, storeAccount: true });
     expect(paths).toContain('/business');
-    expect(paths).toContain('/pricing');
-    expect(paths).toContain('/subscription');
+  });
+
+  it('앱 메뉴에는 결제·요금제·구독 관리가 없다 (App Store 3.1.1)', () => {
+    for (const ctx of [menuBase, { ...menuBase, storeAccount: true }, { ...menuBase, isArtist: true }]) {
+      const paths = menuPaths(ctx);
+      expect(paths).not.toContain('/pricing');
+      expect(paths).not.toContain('/subscription');
+      expect(nativeMenuSections(ctx).some((s) => s.title === '결제')).toBe(false);
+    }
   });
 
   it('역할이 없으면 운영 섹션 자체가 없다', () => {
