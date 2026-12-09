@@ -79,7 +79,6 @@ const CHARTS: NavItem = { to: '/charts', label: '차트', icon: 'chart', end: fa
 const LIBRARY: NavItem = { to: '/library', label: '보관함', icon: 'library', end: false };
 const PLAYLISTS: NavItem = { to: '/my/playlists', label: '내 플레이리스트', icon: 'playlists', end: false };
 const PRICING: NavItem = { to: '/pricing', label: '요금제', icon: 'pricing', end: false };
-const SUBSCRIPTION: NavItem = { to: '/subscription', label: '구독 관리', icon: 'subscription', end: false };
 const STORE: NavItem = { to: '/business', label: '매장', icon: 'store', end: false };
 const BRAND: NavItem = { to: '/brand', label: '브랜드', icon: 'brand', end: false };
 const PROFILE: NavItem = { to: '/profile', label: '내 정보', icon: 'profile', end: false };
@@ -147,13 +146,10 @@ export function nativeMenuSections(ctx: MenuContext): MenuSection[] {
     if (ctx.isCurator) mine.push({ ...STUDIO, desc: '큐레이터 스튜디오' });
     sections.push({ title: '내 음악', items: mine });
 
-    sections.push({
-      title: '결제',
-      items: [
-        { ...PRICING, desc: '매장 · 엔터프라이즈 가입' },
-        SUBSCRIPTION,
-      ],
-    });
+    // 2026-12-08 App Store 3.1.1 재반려(1.0.10): 심사 화면에 "결제 · 요금제(매장 · 엔터프라이즈 가입)
+    // · 구독 관리" 메뉴가 찍혀 있었다. 앱에서는 /pricing·/subscription 이 홈으로 돌려보내지는데
+    // 메뉴 이름만으로 "앱 밖에서 산 구독을 쓰는 앱"의 근거가 된다. 앱 메뉴에서는 결제 섹션을 두지 않는다.
+    // (웹 사이드바·웹 화면은 그대로.)
 
     const ops: NavItem[] = [];
     if (ctx.isEnterpriseHq) {
