@@ -67,7 +67,7 @@ export default function SupportPage() {
           <div className="flex items-start gap-2">
             <MapPin size={14} className="mt-0.5 shrink-0 text-stone-500" />
             <p className="text-stone-700">
-              서울특별시 성동구 왕십리로 326 세신빌딩 6층 614호
+              서울특별시 성동구 왕십리로 326, 614호
             </p>
           </div>
         </div>

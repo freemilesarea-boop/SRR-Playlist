@@ -14,6 +14,6 @@ export const COMPANY_INFO: CompanyInfoRow[] = [
   { label: '대표', value: '이승현' },
   { label: '사업자번호', value: '234-52-00922' },
   { label: '통신판매업', value: '2026-서울성동-0724 호' },
-  { label: '주소', value: '서울특별시 성동구 왕십리로 326 세신빌딩 6층 614호' },
+  { label: '주소', value: '서울특별시 성동구 왕십리로 326, 614호' },
   { label: '이메일', value: 'freemilesarea@gmail.com' },
 ];

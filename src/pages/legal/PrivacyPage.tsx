@@ -128,7 +128,7 @@ export default function PrivacyPage() {
             '책임자: 이승현 (대표)',
             '소속: 루베르 콘텐츠 스튜디오',
             '연락처: freemilesarea@gmail.com',
-            '주소: 서울특별시 성동구 왕십리로 326 세신빌딩 6층 614호',
+            '주소: 서울특별시 성동구 왕십리로 326, 614호',
           ]}
         />
       </LegalSection>
