@@ -1,4 +1,5 @@
-import { lazy, type ComponentType } from 'react';
+import { lazy, createElement, type ComponentType } from 'react';
+import { beaconPlaybackDiagnostic } from '@/lib/playbackDiagnostics';
 import { reloadApp } from '@/lib/playbackGuard';
 import { decideChunkRecovery } from '@/lib/chunkRecoveryPolicy';
 import { useBusinessStore } from '@/store/businessStore';
@@ -30,6 +31,9 @@ const BUILD_ID = (import.meta.env.VITE_BUILD_ID as string | undefined) ?? 'dev';
 const RELOAD_KEY = `chunk-reload-${BUILD_ID}`;
 const ATTEMPT_AT_KEY = `chunk-reload-at-${BUILD_ID}`;
 const LEGACY_RELOAD_KEY = 'chunk-reload-attempt';
+
+/** 이 문서(페이지 수명)에서 chunk 로드가 한 번이라도 실패했는가. 실패한 문서는 복구 횟수를 지우지 않는다. */
+let chunkFailedThisDocument = false;
 
 // 브라우저별로 다른 chunk load 실패 메시지 — 알려진 패턴만 감지.
 const CHUNK_ERROR_PATTERNS: RegExp[] = [
@@ -139,6 +143,8 @@ export function lazyWithRetry<T extends ComponentType<unknown>>(
         throw err;
       }
       if (typeof window === 'undefined') throw err;
+      chunkFailedThisDocument = true;
+      reportChunkFailure(err);
 
       // (2) 정책상 더 시도할 게 없으면 그대로 던진다(개인 사용자 = 기존 동작).
       const decision = decideChunkRecovery({
@@ -153,7 +159,8 @@ export function lazyWithRetry<T extends ComponentType<unknown>>(
           '[lazyWithRetry] chunk failed after cache purge + reload — giving up',
           { build: BUILD_ID, err },
         );
-        throw err;
+        // 던지면 상위 ErrorBoundary 가 없어 화면 전체가 빈다. 안내 화면으로 대신한다.
+        return { default: ChunkLoadFailed as unknown as T };
       }
 
       // (3) 캐시 삭제 + 리로드 (매장은 필요하면 지연 후 재시도).
@@ -170,6 +177,9 @@ export function lazyWithRetry<T extends ComponentType<unknown>>(
  * 이전 단일 키 (`chunk-reload-attempt`) 잔재도 함께 정리.
  */
 export function clearChunkReloadFlag(): void {
+  // 이 문서에서 이미 실패한 적이 있으면 지우지 않는다 — 지우면 다음 실패가 다시
+  // "첫 실패" 로 취급돼 리로드가 끝없이 반복된다.
+  if (chunkFailedThisDocument) return;
   if (typeof window !== 'undefined') {
     try {
       window.sessionStorage.removeItem(LEGACY_RELOAD_KEY);
@@ -177,4 +187,47 @@ export function clearChunkReloadFlag(): void {
       window.sessionStorage.removeItem(ATTEMPT_AT_KEY);
     } catch { /* noop */ }
   }
+}
+
+/** chunk 실패를 서버 진단 기록에 남긴다 — 리로드 직전이라 keepalive beacon 을 쓴다. */
+function reportChunkFailure(err: unknown): void {
+  try {
+    const message = err instanceof Error ? err.message : String(err);
+    beaconPlaybackDiagnostic('app_error', {
+      reason: 'chunk_error',
+      context: {
+        build: BUILD_ID,
+        path: window.location.pathname,
+        attempts: readAttempts(),
+        message: message.slice(0, 300),
+        online: typeof navigator !== 'undefined' ? navigator.onLine : null,
+        swControlled: typeof navigator !== 'undefined' && !!navigator.serviceWorker?.controller,
+      },
+    });
+  } catch { /* 진단 실패가 복구를 막지 않는다 */ }
+}
+
+/** 복구를 포기한 페이지 자리에 보여줄 안내. 사용자가 직접 새로고침할 수 있게 한다. */
+function ChunkLoadFailed() {
+  return createElement(
+    'div',
+    { className: 'flex h-[60vh] flex-col items-center justify-center gap-3 px-6 text-center text-ink-mute' },
+    createElement('p', { className: 'text-sm font-semibold text-ink' }, '화면을 불러오지 못했어요'),
+    createElement('p', { className: 'text-xs' }, '새 버전이 배포되었거나 네트워크가 불안정할 수 있어요.'),
+    createElement(
+      'button',
+      {
+        type: 'button',
+        className: 'btn-primary mt-1',
+        onClick: () => {
+          try {
+            window.sessionStorage.removeItem(RELOAD_KEY);
+            window.sessionStorage.removeItem(ATTEMPT_AT_KEY);
+          } catch { /* noop */ }
+          reloadApp('chunk-load-failed manual retry');
+        },
+      },
+      '새로고침',
+    ),
+  );
 }
