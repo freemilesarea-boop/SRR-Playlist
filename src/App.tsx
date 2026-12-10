@@ -86,6 +86,9 @@ const OperatorHomePage = lazyWithRetry(() => import('@/pages/OperatorHomePage'))
 // ADMIN-UX-IMPLEMENT-2 — Canonical /ops 하위 라우트(레지스트리 기반 제네릭 페이지, 기존 패널 재사용).
 const OperatorRoutePage = lazyWithRetry(() => import('@/components/operator/OperatorRoutePage'));
 
+/** 부팅 후 이만큼 정상 동작하면 chunk 복구 횟수를 초기화한다. */
+const CHUNK_FLAG_CLEAR_DELAY_MS = 30_000;
+
 function RouteFallback() {
   // chunk 로드가 10초 이상 지속되면 (네트워크 hang / 캐시 꼬임) 새로고침 안내
   const [stuck, setStuck] = useState(false);
@@ -189,9 +192,17 @@ export default function App() {
 
   useEffect(() => {
     void init();
-    // 페이지 정상 로드 도달 → chunk-reload flag clear (다음 chunk 실패 시 retry 가능)
-    clearChunkReloadFlag();
   }, [init]);
+
+  // chunk 복구 리로드 횟수는 **부팅 직후 바로 지우지 않는다.**
+  // 예전에는 여기서 즉시 지워서, 어떤 페이지 파일이 계속 실패하면
+  // "실패 → 리로드 → 부팅(횟수 0으로 초기화) → 또 실패 → 리로드" 가 끝없이 돌았다
+  // (2026-12-10 웹 /my/playlists 무한 새로고침 제보). 부팅 후 일정 시간 문제없이
+  // 살아 있을 때만 지워서, 같은 문서 수명 안의 재실패는 정책상 1회에서 멈추게 한다.
+  useEffect(() => {
+    const id = window.setTimeout(clearChunkReloadFlag, CHUNK_FLAG_CLEAR_DELAY_MS);
+    return () => window.clearTimeout(id);
+  }, []);
 
   // 네이티브 앱(Capacitor) OAuth 딥링크 콜백 → 코드 교환 후 라우팅. 웹에서는 no-op.
   const navigate = useNavigate();
