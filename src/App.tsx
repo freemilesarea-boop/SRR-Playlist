@@ -171,6 +171,7 @@ export default function App() {
   const profileError = useAuthStore((s) => s.profileError);
   const signOut = useAuthStore((s) => s.signOut);
   const loadProfile = useAuthStore((s) => s.loadProfile);
+  const refreshProfile = useAuthStore((s) => s.refreshProfile);
   const initTheme = useThemeStore((s) => s.init);
   const refreshTimeSlot = useThemeStore((s) => s.refreshTimeSlot);
   const playing = usePlayerStore((s) => s.playing);
@@ -296,7 +297,7 @@ export default function App() {
       ) : decision === 'profile_missing' ? (
         <ProfileBootstrapScreen
           userId={authUser?.id ?? ''}
-          onReload={loadProfile}
+          onReload={refreshProfile}
           onSignOut={signOut}
         />
       ) : (
@@ -472,7 +473,12 @@ function ProfileBootstrapScreen({
   onSignOut,
 }: {
   userId: string;
-  onReload: (uid: string) => Promise<void>;
+  /**
+   * 반드시 "사일런트" 재조회여야 한다(refreshProfile). loadProfile 은 isProfileReady 를
+   * false 로 내려 이 화면을 언마운트시키고, 재마운트되면 시도 횟수가 0 으로 돌아가
+   * 무한 재조회 + 로더 깜빡임이 된다.
+   */
+  onReload: () => Promise<void>;
   onSignOut: () => Promise<void>;
 }) {
   const [exhausted, setExhausted] = useState(false);
@@ -482,7 +488,7 @@ function ProfileBootstrapScreen({
     let attempts = 0;
     const tick = () => {
       attempts += 1;
-      void onReload(userId).finally(() => {
+      void onReload().finally(() => {
         if (!alive) return;
         if (attempts >= 3) setExhausted(true);
       });
@@ -514,7 +520,7 @@ function ProfileBootstrapScreen({
       {exhausted && (
         <div className="mt-2 flex gap-2">
           <button
-            onClick={() => userId && void onReload(userId)}
+            onClick={() => void onReload()}
             className="rounded-xl bg-accent px-4 py-2 text-sm font-bold text-bg hover:opacity-90"
           >
             다시 시도
