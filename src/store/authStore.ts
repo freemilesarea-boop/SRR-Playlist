@@ -120,71 +120,84 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         }
 
         // 신규 로그인 / 사용자 전환 → 게이팅 로드 (이 구간엔 loader 표시, 절대 signOut/redirect 안 함)
-        await get().loadProfile(nextUserId);
-
-        // BRAND-HQ-RUNTIME-TRUTH-1 — 실제 로그인 이벤트에서만 enterprise_accounts.last_login_at 기록.
-        // SIGNED_IN 만 대상(INITIAL_SESSION/TOKEN_REFRESHED 제외 → 새로고침·세션복구마다 기록 안 함).
-        // enterprise 계정이 아니면 record_enterprise_login 이 0행 업데이트(무해) → 일반/아티스트/매장/admin 로그인 무회귀.
-        if (event === 'SIGNED_IN') {
+        //
+        // ⚠️ 이 콜백 안에서 supabase 호출을 await 하면 안 된다 (2026-12-11 App Review iPad 멈춤).
+        // auth-js 는 setSession/exchangeCodeForSession 의 auth 잠금을 쥔 채로 이 콜백을 await 한다.
+        // 여기서 loadProfile(= REST 요청 → 내부적으로 getSession → 같은 잠금 대기)을 await 하면
+        // 잠금은 콜백을, 콜백은 잠금을 기다리는 교착이 되어 isProfileReady 가 영원히 false →
+        // 전체 화면 "불러오는 중…" 에서 멈춘다. 네이티브 OAuth(딥링크 setSession)로 처음 로그인할 때
+        // 정확히 이 경로를 탄다 — 서버 로그상 /auth/v1/user 이후 앱이 요청을 하나도 보내지 않았다.
+        // 그래서 로더 게이트만 즉시 내리고, 실제 로드는 잠금이 풀린 다음 틱에서 한다.
+        set({ isProfileReady: false, loading: true, profileError: null });
+        window.setTimeout(() => {
           void (async () => {
-            try {
-              const { recordEnterpriseLogin } = await import('@/lib/api/enterpriseAccountsApi');
-              await recordEnterpriseLogin(); // best-effort, 실패해도 로그인 유지(내부 silent)
-            } catch { /* noop */ }
-          })();
-        }
+            await get().loadProfile(nextUserId);
 
-        // 가입 직후 pending signup 캐시 적용 + 비로그인 라이브러리 머지 (best-effort)
-        void (async () => {
-          try {
-            const { applyPendingSignupOnLogin } = await import('@/lib/pendingSignup');
-            const r = await applyPendingSignupOnLogin(nextUserId);
-            if (r.ok && r.type) {
-              await get().refreshProfile();
-              // pendingSignup 으로 sales_agent_code 가 막 적용된 직후에도 체험 자동 시작 시도.
+            // BRAND-HQ-RUNTIME-TRUTH-1 — 실제 로그인 이벤트에서만 enterprise_accounts.last_login_at 기록.
+            // SIGNED_IN 만 대상(INITIAL_SESSION/TOKEN_REFRESHED 제외 → 새로고침·세션복구마다 기록 안 함).
+            // enterprise 계정이 아니면 record_enterprise_login 이 0행 업데이트(무해) → 일반/아티스트/매장/admin 로그인 무회귀.
+            if (event === 'SIGNED_IN') {
+              void (async () => {
+                try {
+                  const { recordEnterpriseLogin } = await import('@/lib/api/enterpriseAccountsApi');
+                  await recordEnterpriseLogin(); // best-effort, 실패해도 로그인 유지(내부 silent)
+                } catch { /* noop */ }
+              })();
+            }
+
+            // 가입 직후 pending signup 캐시 적용 + 비로그인 라이브러리 머지 (best-effort)
+            void (async () => {
               try {
-                const { maybeAutoStartTrial } = await import('@/lib/trialApi');
-                await maybeAutoStartTrial(get().profile, () => void get().refreshProfile());
+                const { applyPendingSignupOnLogin } = await import('@/lib/pendingSignup');
+                const r = await applyPendingSignupOnLogin(nextUserId);
+                if (r.ok && r.type) {
+                  await get().refreshProfile();
+                  // pendingSignup 으로 sales_agent_code 가 막 적용된 직후에도 체험 자동 시작 시도.
+                  try {
+                    const { maybeAutoStartTrial } = await import('@/lib/trialApi');
+                    await maybeAutoStartTrial(get().profile, () => void get().refreshProfile());
+                  } catch { /* noop */ }
+                }
+              } catch (e) {
+                if (import.meta.env.DEV) console.error('[auth] applyPendingSignup error:', e);
+              }
+            })();
+            // Phase 1-6 — enterprise invite claim 캐시 적용 (이메일 인증 ON 환경 보조)
+            // pendingEnterpriseClaim 모듈은 자체적으로 idempotent + 실패 시 캐시 보존.
+            // 일반/사업자/아티스트 가입 흐름과 완전 독립 — 캐시 없으면 즉시 no-op.
+            void (async () => {
+              try {
+                const { applyPendingEnterpriseClaimOnLogin } = await import('@/lib/pendingEnterpriseClaim');
+                const email = session?.user?.email ?? null;
+                const r = await applyPendingEnterpriseClaimOnLogin(email);
+                if (r.ok && r.type && !r.skipped) {
+                  const { toast } = await import('@/store/toastStore');
+                  toast.success(
+                    r.type === 'hq'
+                      ? '본사 계정이 연결되었습니다.'
+                      : '매장이 본사와 연결되었습니다.',
+                  );
+                  await get().refreshProfile();
+                } else if (!r.ok && r.reason && !r.skipped) {
+                  const { toast } = await import('@/store/toastStore');
+                  toast.warning(`엔터프라이즈 연결 실패: ${r.reason}`);
+                }
+              } catch (e) {
+                if (import.meta.env.DEV) console.error('[auth] applyPendingEnterpriseClaim error:', e);
+              }
+            })();
+            void (async () => {
+              try {
+                const { mergePersonalLibrary } = await import('@/lib/personalLibraryApi');
+                await mergePersonalLibrary(nextUserId);
               } catch { /* noop */ }
-            }
-          } catch (e) {
-            if (import.meta.env.DEV) console.error('[auth] applyPendingSignup error:', e);
-          }
-        })();
-        // Phase 1-6 — enterprise invite claim 캐시 적용 (이메일 인증 ON 환경 보조)
-        // pendingEnterpriseClaim 모듈은 자체적으로 idempotent + 실패 시 캐시 보존.
-        // 일반/사업자/아티스트 가입 흐름과 완전 독립 — 캐시 없으면 즉시 no-op.
-        void (async () => {
-          try {
-            const { applyPendingEnterpriseClaimOnLogin } = await import('@/lib/pendingEnterpriseClaim');
-            const email = session?.user?.email ?? null;
-            const r = await applyPendingEnterpriseClaimOnLogin(email);
-            if (r.ok && r.type && !r.skipped) {
-              const { toast } = await import('@/store/toastStore');
-              toast.success(
-                r.type === 'hq'
-                  ? '본사 계정이 연결되었습니다.'
-                  : '매장이 본사와 연결되었습니다.',
-              );
-              await get().refreshProfile();
-            } else if (!r.ok && r.reason && !r.skipped) {
-              const { toast } = await import('@/store/toastStore');
-              toast.warning(`엔터프라이즈 연결 실패: ${r.reason}`);
-            }
-          } catch (e) {
-            if (import.meta.env.DEV) console.error('[auth] applyPendingEnterpriseClaim error:', e);
-          }
-        })();
-        void (async () => {
-          try {
-            const { mergePersonalLibrary } = await import('@/lib/personalLibraryApi');
-            await mergePersonalLibrary(nextUserId);
-          } catch { /* noop */ }
-          try {
-            const { mergePlaylistFollows } = await import('@/lib/playlistFollowApi');
-            await mergePlaylistFollows(nextUserId);
-          } catch { /* noop */ }
-        })();
+              try {
+                const { mergePlaylistFollows } = await import('@/lib/playlistFollowApi');
+                await mergePlaylistFollows(nextUserId);
+              } catch { /* noop */ }
+            })();
+          })();
+        }, 0);
       });
     } catch {
       // 네트워크 실패 등 — 세션 없음으로 정착시키고 로딩 종료 (로그인 라우트는 RequireAuth 가 판단)
