@@ -168,6 +168,12 @@ export default function SubscriptionPage() {
   // 아티스트 요금제는 상품이 달라 이 페이지 카드로 결제하면 안 된다 — 대시보드로 안내.
   const resumeTarget = resumeCheckoutTarget(activeSub?.plan_type);
   const resumeHere = paused && resumeTarget.kind === 'plan';
+  // 사업자 계정에는 일반(개인) 요금제를 보여주지 않는다 — 서버(create-payapp-subscription)도 거절한다.
+  // 이미 일반 요금제를 이용 중인 사업자는 자기 요금제가 '이용 중'으로 보이도록 그 카드만 남긴다.
+  const isBusinessAccount = profile?.account_type === 'business';
+  const plans = PLANS.filter(
+    (p) => !(isBusinessAccount && p.key === 'personal' && !(current === 'personal' && !resumeHere)),
+  );
 
   async function startPayappCheckout(
     planUi: 'personal' | 'business',
@@ -311,6 +317,7 @@ export default function SubscriptionPage() {
     }
 
     // PayApp 결제 플로우 — 전화번호 입력 모달
+    if (plan === 'personal' && isBusinessAccount) return;
     if (plan === 'personal' || plan === 'business') {
       setPhoneModal({ plan, phone: '' });
       return;
@@ -378,8 +385,8 @@ export default function SubscriptionPage() {
 
       {/* 플랜 카드 (요약) — 앱에서는 가격·결제 CTA 가 모두 붙어 있어 통째로 감춘다. */}
       {canShowPurchaseUi() && (
-      <div className="grid gap-3 md:grid-cols-3">
-        {PLANS.map((p) => {
+      <div className={`grid gap-3 ${plans.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+        {plans.map((p) => {
           // 정지 상태에서는 '이용 중' 잠금 없이 재결제 CTA 를 노출한다.
           const isCurrent = current === p.key && !resumeHere;
           const isResumeTarget = current === p.key && resumeHere && p.key !== 'free';
@@ -459,7 +466,7 @@ export default function SubscriptionPage() {
             <thead>
               <tr className="border-b border-line/10 text-[11px] uppercase tracking-wider text-ink-dim">
                 <th className="px-4 py-3 text-left font-semibold">기능</th>
-                {PLANS.map((p) => (
+                {plans.map((p) => (
                   <th
                     key={p.key}
                     className={`px-3 py-3 text-center font-semibold ${
@@ -476,7 +483,7 @@ export default function SubscriptionPage() {
                 <>
                   <tr key={`g-${g}`} className="bg-bg-soft/40">
                     <td
-                      colSpan={4}
+                      colSpan={plans.length + 1}
                       className="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-ink-mute"
                     >
                       {g}
@@ -485,7 +492,7 @@ export default function SubscriptionPage() {
                   {FEATURES.filter((f) => f.group === g).map((f) => (
                     <tr key={`${f.group}-${f.label}`} className="border-b border-line/10">
                       <td className="px-4 py-3 text-ink">{f.label}</td>
-                      {PLANS.map((p) => {
+                      {plans.map((p) => {
                         const v = f.values[p.key];
                         return (
                           <td key={p.key} className="px-3 py-3 text-center">
