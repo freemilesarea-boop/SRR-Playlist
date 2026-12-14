@@ -116,6 +116,22 @@ serve(async (req) => {
   // service role 으로 DB 작업
   const sb = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
 
+  // 사업자 계정은 사업자 요금제만 — 2026-12-14 사업자 계정이 일반(4,900원)으로 결제한 사례.
+  // 화면에서 카드를 감춰도 요청을 직접 보내면 통과하므로 서버에서 막는다.
+  if (planType === 'individual') {
+    const { data: acct } = await sb
+      .from('users')
+      .select('account_type')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (acct?.account_type === 'business') {
+      return json(
+        { error: '사업자 회원은 사업자 요금제로만 결제할 수 있어요.', reason: 'business_requires_business_plan' },
+        400,
+      );
+    }
+  }
+
   // 가격은 서버 DB 만 신뢰
   const { data: plan, error: planErr } = await sb
     .from('subscription_plans')
