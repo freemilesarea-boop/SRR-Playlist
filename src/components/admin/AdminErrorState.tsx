@@ -1,4 +1,4 @@
-import { AlertTriangle, Database, ShieldOff, WifiOff, Copy, Check, Zap, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, Database, ShieldOff, WifiOff, Copy, Check, Zap, CheckCircle2, Clock, RotateCw } from 'lucide-react';
 import { useState } from 'react';
 import type { AdminError } from '@/lib/adminErrors';
 import { applyAnalyticsDb, type ApplyAnalyticsResult } from '@/lib/adminApi';
@@ -18,6 +18,7 @@ export default function AdminErrorState({
     return <MigrationMissing message={error.message} onRetry={onRetry} />;
   if (error.kind === 'permission') return <PermissionError message={error.message} />;
   if (error.kind === 'network') return <NetworkError message={error.message} />;
+  if (error.kind === 'timeout') return <TimeoutError message={error.message} onRetry={onRetry} />;
   return <UnknownError message={error.message} />;
 }
 
@@ -199,6 +200,53 @@ function NetworkError({ message }: { message: string }) {
           </p>
         </div>
       </div>
+      <details className="text-xs">
+        <summary className="cursor-pointer text-ink-dim">원본 에러 보기</summary>
+        <pre className="mt-2 overflow-x-auto rounded-lg bg-bg-soft p-2 text-[10px] text-ink-mute">
+          {message}
+        </pre>
+      </details>
+    </div>
+  );
+}
+
+function TimeoutError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: () => void | Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="space-y-3 rounded-2xl bg-bg-card p-6 ring-1 ring-line/15">
+      <div className="flex items-start gap-3">
+        <Clock size={20} className="mt-0.5 shrink-0 text-ink-mute" />
+        <div>
+          <h3 className="text-base font-bold">응답이 늦어요</h3>
+          <p className="mt-1 text-xs text-ink-mute">
+            데이터를 불러오는 데 시간이 오래 걸려 중단됐어요. 잠시 후 다시 시도해 주세요.
+          </p>
+        </div>
+      </div>
+      {onRetry && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await onRetry();
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className="flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-bold text-bg hover:opacity-90 disabled:opacity-50"
+        >
+          <RotateCw size={14} className={busy ? 'animate-spin' : ''} />
+          {busy ? '불러오는 중…' : '다시 시도'}
+        </button>
+      )}
       <details className="text-xs">
         <summary className="cursor-pointer text-ink-dim">원본 에러 보기</summary>
         <pre className="mt-2 overflow-x-auto rounded-lg bg-bg-soft p-2 text-[10px] text-ink-mute">

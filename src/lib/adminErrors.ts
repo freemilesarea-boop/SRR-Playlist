@@ -7,6 +7,7 @@
  * - 42501  : permission denied
  * - 42P01  : relation does not exist
  * - 42702  : column reference is ambiguous (SQL 버그)
+ * - 57014  : statement timeout (DB 응답 지연) → 'timeout', 다시 시도하면 대개 된다
  * - 기타 PG 코드: 함수 본문 버그 → 'unknown' 으로 분류, 원본 메시지 그대로 노출
  *
  * 주의: PostgREST 가 4xx 응답을 줄 때도 fetch 자체는 성공하므로 'network' 로
@@ -17,6 +18,7 @@ export type AdminErrorKind =
   | 'migration_missing'
   | 'permission'
   | 'network'
+  | 'timeout'
   | 'unknown';
 
 export interface AdminError {
@@ -65,6 +67,11 @@ export function classifyAdminError(err: unknown): AdminError {
   // permission
   if (code === '42501' || /permission denied/i.test(msg) || status === 401 || status === 403) {
     return { kind: 'permission', raw: err, message: fullMessage(e) };
+  }
+
+  // DB 응답 지연 — 함수 버그가 아니라 일시적인 경우가 많다. 재시도 버튼을 보여준다.
+  if (code === '57014' || /statement timeout/i.test(msg) || /canceling statement/i.test(msg)) {
+    return { kind: 'timeout', raw: err, message: fullMessage(e) };
   }
 
   // SQL 함수 본문 버그 (ambiguous / syntax / type mismatch 등) → 'unknown' 으로
