@@ -1,7 +1,7 @@
 {
   "name": "srr-playlist",
   "private": true,
-  "version": "1.0.11",
+  "version": "1.0.12",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,7 +19,8 @@
     "setup": "npm install && node scripts/check-env.mjs",
     "test": "vitest run",
     "postinstall": "patch-package",
-    "cap:sync": "npm run build:no-lint && cap sync",
+    "build:app": "tsc -b && DEUDDA_APP_BUILD=1 vite build && node scripts/check-app-bundle.mjs",
+    "cap:sync": "npm run build:app && cap sync",
     "cap:copy": "cap copy",
     "capacitor:copy:after": "node scripts/cap-strip-native-assets.mjs && node scripts/ios-sync-version.mjs",
     "version": "node scripts/ios-sync-version.mjs && git add ios/App/App.xcodeproj/project.pbxproj",

@@ -51,7 +51,8 @@ const PATTERN_RULES: Array<{ re: RegExp; msg: string }> = [
   { re: /\b(super_?admin|content_admin|sales_admin|curator_admin) only\b|admin or service_role only|service_role (or admin )?only|admin only|forbidden|unauthorized/i,
     msg: '이 작업에 대한 권한이 없습니다. 운영자에게 문의해주세요.' },
 
-  // 결제 / 구독
+  // 결제 / 구독 — 앱 번들에는 결제 화면이 없어 넣지 않는다(App Store 2.5.19)
+  ...(__APP_BUILD__ ? [] : [
   { re: /already_paid|already_applied|already_decided|already_processed/i,
     msg: '이미 처리된 항목이라 다시 처리할 수 없습니다.' },
   { re: /active_subscription_exists/i, msg: '이미 활성 구독이 있습니다.' },
@@ -61,12 +62,14 @@ const PATTERN_RULES: Array<{ re: RegExp; msg: string }> = [
   { re: /subscription create failed|subscription not found/i,
     msg: '구독 처리에 실패했습니다. 잠시 후 다시 시도하거나 운영팀에 문의해주세요.' },
   { re: /amount mismatch/i, msg: '결제 금액이 일치하지 않습니다. 다시 시도해주세요.' },
+  ]),
   { re: /provider.*not.*enabled|unsupported provider|validation_failed/i,
     msg: '소셜 로그인 설정이 완료되지 않았습니다. 잠시 후 다시 시도해주세요.' },
   { re: /disallowed_useragent|보안 브라우저/i,
     msg: '앱 내 브라우저 또는 설치 앱에서는 Google 로그인이 제한될 수 있습니다. Chrome 또는 Safari에서 다시 시도해주세요.' },
 
-  // 정산 / 환불
+  // 정산 / 환불 — 앱 번들에는 넣지 않는다(정산 화면이 없음, App Store 2.5.19)
+  ...(__APP_BUILD__ ? [] : [
   { re: /cannot carryover .*paid/i, msg: '이미 지급된 정산은 이월할 수 없습니다.' },
   { re: /settlement already carried over/i, msg: '이미 이월 처리된 정산입니다.' },
   { re: /cannot mark merged settlement/i, msg: '다음 달로 흡수된 정산은 지급 처리할 수 없습니다.' },
@@ -76,6 +79,7 @@ const PATTERN_RULES: Array<{ re: RegExp; msg: string }> = [
   { re: /PII 미완료 정산/i, msg: '본인 인증/정산 계좌 정보가 완료되지 않은 정산입니다. PII override 가 필요합니다.' },
   { re: /payout account not found|verified payout account required/i,
     msg: '검증된 지급 계좌 정보가 필요합니다.' },
+  ]),
 
   // 음원
   { re: /track not found|track_not_found/i, msg: '음원 정보를 찾을 수 없습니다.' },
@@ -92,7 +96,8 @@ const PATTERN_RULES: Array<{ re: RegExp; msg: string }> = [
   { re: /monthly_upload_quota_exceeded/i, msg: '월간 업로드 한도를 초과했습니다.' },
   { re: /음원 .* super_admin\/content_admin/i, msg: '음원 관리 권한이 필요합니다.' },
 
-  // 본인인증 / PII
+  // 본인인증 / PII (정산 계좌) — 앱 번들에는 넣지 않는다
+  ...(__APP_BUILD__ ? [] : [
   { re: /(account_number|account_holder|bank_name|legal_name|address|phone)_?required/i,
     msg: '정산 계좌 정보를 모두 입력해주세요.' },
   { re: /account_number_format_invalid|rrn_format_invalid/i,
@@ -101,6 +106,7 @@ const PATTERN_RULES: Array<{ re: RegExp; msg: string }> = [
   { re: /tax_consent_required/i, msg: '원천징수 동의가 필요합니다.' },
   { re: /pii_encryption_key_not_configured/i,
     msg: '시스템 설정 오류 — 운영팀에 문의해주세요.' },
+  ]),
 
   // 일반 not_found / required / immutable
   { re: /_not_found$|^not found$|^not_found$/i, msg: '대상을 찾을 수 없습니다.' },

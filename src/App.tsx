@@ -22,36 +22,49 @@ import NativePushPrompt from '@/components/NativePushPrompt';
 import AppShell from '@/components/AppShell';
 import FloatingSupportButton from '@/components/FloatingSupportButton';
 import { LogoMark } from '@/components/Logo';
+import AppWebLegalPage from '@/components/AppWebLegalPage';
 
 // 홈/로그인은 즉시 로드, 나머지는 라우트 단위로 코드 스플리팅.
+// 앱(iOS/Android) 번들에서 뺀 화면 — App Store 2.5.19.
+// `__APP_BUILD__ ? AppRemovedPage : lazyWithRetry(...)` 는 빌드 상수라서 앱 빌드에서는 원래 화면의
+// import() 자체가 사라진다(lazyWithRetry 호출은 부수효과로 취급돼 라우트만 빼서는 번들에 남는다).
+function AppRemovedPage() {
+  return <Navigate to="/" replace />;
+}
+
 // lazyWithRetry — 새 deploy 직후 옛 manifest 의 chunk 404 시 1회 자동 reload.
 import HomePage from '@/pages/HomePage';
 import LoginPage from '@/pages/LoginPage';
 const PlaylistPage = lazyWithRetry(() => import('@/pages/PlaylistPage'));
 const BusinessPage = lazyWithRetry(() => import('@/pages/BusinessPage'));
 const LibraryPage = lazyWithRetry(() => import('@/pages/LibraryPage'));
-const SubscriptionPage = lazyWithRetry(() => import('@/pages/SubscriptionPage'));
-const PricingPage = lazyWithRetry(() => import('@/pages/PricingPage'));
+const SubscriptionPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/SubscriptionPage'));
+const PricingPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/PricingPage'));
 const BusinessRegisterPage = lazyWithRetry(() => import('@/pages/BusinessRegisterPage'));
-const AdminPage = lazyWithRetry(() => import('@/pages/AdminPage'));
+const AdminPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/AdminPage'));
 const ProfilePage = lazyWithRetry(() => import('@/pages/ProfilePage'));
 const ChartPage = lazyWithRetry(() => import('@/pages/ChartPage'));
 const SearchPage = lazyWithRetry(() => import('@/pages/SearchPage'));
 const TrackSharePage = lazyWithRetry(() => import('@/pages/TrackSharePage'));
 const CuratorProfilePage = lazyWithRetry(() => import('@/pages/CuratorProfilePage'));
-const PaymentSuccessPage = lazyWithRetry(() => import('@/pages/PaymentSuccessPage'));
-const PaymentFailPage = lazyWithRetry(() => import('@/pages/PaymentFailPage'));
-const ArtistLayout = lazyWithRetry(() => import('@/components/artist/ArtistLayout'));
-const ArtistDashboardPage = lazyWithRetry(() => import('@/pages/ArtistDashboardPage'));
-const ArtistContractPage = lazyWithRetry(() => import('@/pages/ArtistContractPage'));
-const ArtistSettlementsPage = lazyWithRetry(() => import('@/pages/ArtistSettlementsPage'));
-const TermsPage = lazyWithRetry(() => import('@/pages/legal/TermsPage'));
+const PaymentSuccessPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/PaymentSuccessPage'));
+const PaymentFailPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/PaymentFailPage'));
+const ArtistLayout = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/components/artist/ArtistLayout'));
+const ArtistDashboardPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/ArtistDashboardPage'));
+const ArtistContractPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/ArtistContractPage'));
+const ArtistSettlementsPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/ArtistSettlementsPage'));
+// 앱 번들에는 약관·개인정보 본문(웹 정기결제 조항 포함)을 넣지 않고 웹 문서를 연다 — AppWebLegalPage.
+const TermsPage = __APP_BUILD__
+  ? () => <AppWebLegalPage title="이용약관" path="/terms" />
+  : lazyWithRetry(() => import('@/pages/legal/TermsPage'));
 const ServicePage = lazyWithRetry(() => import('@/pages/ServicePage'));
 const ServicePreviewPage = lazyWithRetry(() => import('@/pages/ServicePreviewPage'));
 const EnterpriseGuideListPage = lazyWithRetry(() => import('@/pages/EnterpriseGuideListPage'));
 const EnterpriseGuidePage = lazyWithRetry(() => import('@/pages/EnterpriseGuidePage'));
-const SalesPartnersPage = lazyWithRetry(() => import('@/pages/SalesPartnersPage'));
-const PrivacyPage = lazyWithRetry(() => import('@/pages/legal/PrivacyPage'));
+const SalesPartnersPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/SalesPartnersPage'));
+const PrivacyPage = __APP_BUILD__
+  ? () => <AppWebLegalPage title="개인정보 처리방침" path="/privacy" />
+  : lazyWithRetry(() => import('@/pages/legal/PrivacyPage'));
 const NoticePage = lazyWithRetry(() => import('@/pages/legal/NoticePage'));
 const NoticePostPage = lazyWithRetry(() => import('@/pages/legal/NoticePostPage'));
 const SupportPage = lazyWithRetry(() => import('@/pages/legal/SupportPage'));
@@ -64,28 +77,28 @@ const MyPlaylistsPage = lazyWithRetry(() => import('@/pages/MyPlaylistsPage'));
 const UserPlaylistDetailPage = lazyWithRetry(() => import('@/pages/UserPlaylistDetailPage'));
 const StorePlayerPage = lazyWithRetry(() => import('@/pages/StorePlayerPage'));
 const AnnouncerPage = lazyWithRetry(() => import('@/pages/AnnouncerPage'));
-const EnterpriseHqContentPage = lazyWithRetry(() => import('@/pages/EnterpriseHqContentPage'));
-const SalespersonDashboardPage = lazyWithRetry(() => import('@/pages/SalespersonDashboardPage'));
-const FranchiseHqDashboardPage = lazyWithRetry(() => import('@/pages/FranchiseHqDashboardPage'));
-const EnterpriseHqMePage = lazyWithRetry(() => import('@/pages/EnterpriseHqMePage'));
-const EnterprisePayPage = lazyWithRetry(() => import('@/pages/EnterprisePayPage'));
-const EnterprisePaySuccessPage = lazyWithRetry(() => import('@/pages/EnterprisePaySuccessPage'));
-const EnterprisePayFailPage = lazyWithRetry(() => import('@/pages/EnterprisePayFailPage'));
-const EnterpriseHqOpsPage = lazyWithRetry(() => import('@/pages/EnterpriseHqOpsPage'));
-const EnterpriseOpsStoresPage = lazyWithRetry(() => import('@/pages/EnterpriseOpsStoresPage'));
-const EnterpriseOpsStoreDetailPage = lazyWithRetry(() => import('@/pages/EnterpriseOpsStoreDetailPage'));
-const EnterpriseHqIntelPage = lazyWithRetry(() => import('@/pages/EnterpriseHqIntelPage'));
-const EnterpriseHqNotificationsPage = lazyWithRetry(() => import('@/pages/EnterpriseHqNotificationsPage'));
+const EnterpriseHqContentPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/EnterpriseHqContentPage'));
+const SalespersonDashboardPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/SalespersonDashboardPage'));
+const FranchiseHqDashboardPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/FranchiseHqDashboardPage'));
+const EnterpriseHqMePage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/EnterpriseHqMePage'));
+const EnterprisePayPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/EnterprisePayPage'));
+const EnterprisePaySuccessPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/EnterprisePaySuccessPage'));
+const EnterprisePayFailPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/EnterprisePayFailPage'));
+const EnterpriseHqOpsPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/EnterpriseHqOpsPage'));
+const EnterpriseOpsStoresPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/EnterpriseOpsStoresPage'));
+const EnterpriseOpsStoreDetailPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/EnterpriseOpsStoreDetailPage'));
+const EnterpriseHqIntelPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/EnterpriseHqIntelPage'));
+const EnterpriseHqNotificationsPage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/EnterpriseHqNotificationsPage'));
 const ExplorePlaylistsPage = lazyWithRetry(() => import('@/pages/ExplorePlaylistsPage'));
 const CuratorsListPage = lazyWithRetry(() => import('@/pages/CuratorsListPage'));
 const BrandPage = lazyWithRetry(() => import('@/pages/BrandPage'));
 const BrandPlayerPage = lazyWithRetry(() => import('@/pages/BrandPlayerPage'));
 const BrandAnnouncerPage = lazyWithRetry(() => import('@/pages/BrandAnnouncerPage'));
 // ADMIN-UX-IMPLEMENT-1 — 운영자 전용 셸(소비자 AppShell 과 분리). 자체 게이트로 운영자만 진입.
-const OperatorLayout = lazyWithRetry(() => import('@/components/operator/OperatorLayout'));
-const OperatorHomePage = lazyWithRetry(() => import('@/pages/OperatorHomePage'));
+const OperatorLayout = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/components/operator/OperatorLayout'));
+const OperatorHomePage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/pages/OperatorHomePage'));
 // ADMIN-UX-IMPLEMENT-2 — Canonical /ops 하위 라우트(레지스트리 기반 제네릭 페이지, 기존 패널 재사용).
-const OperatorRoutePage = lazyWithRetry(() => import('@/components/operator/OperatorRoutePage'));
+const OperatorRoutePage = __APP_BUILD__ ? AppRemovedPage : lazyWithRetry(() => import('@/components/operator/OperatorRoutePage'));
 
 /** 부팅 후 이만큼 정상 동작하면 chunk 복구 횟수를 초기화한다. */
 const CHUNK_FLAG_CLEAR_DELAY_MS = 30_000;
@@ -337,6 +350,11 @@ export default function App() {
                 <Route path="/service/preview" element={<ServicePreviewPage />} />
                 <Route path="/enterprise-guide" element={<EnterpriseGuideListPage />} />
                 <Route path="/enterprise-guide/:slug" element={<EnterpriseGuidePage />} />
+                {/* 앱(iOS/Android) 번들에서는 결제·요금제·아티스트 정산·본사/영업·관리자 화면을 라우트째 뺀다.
+                    __APP_BUILD__ 는 빌드 상수라 이 화면들의 코드가 앱 바이너리에 아예 안 들어간다(App Store 2.5.19).
+                    웹 빌드는 그대로. 앱에서 이 주소로 들어오면 맨 아래 '*' 로 홈에 간다. */}
+                {!__APP_BUILD__ && (
+                <>
                 <Route path="/sales-partners" element={<SalesPartnersPage />} />
 
                 {/* ---- 보호 (로그인 필요) ---- */}
@@ -348,6 +366,8 @@ export default function App() {
                   <Route path="/artist/contract" element={<ArtistContractPage />} />
                   <Route path="/artist/settlements" element={<ArtistSettlementsPage />} />
                 </Route>
+                </>
+                )}
                 <Route path="/business" element={<RequireAuth><BusinessPage /></RequireAuth>} />
                 <Route path="/business/player" element={<RequireAuth><StorePlayerPage /></RequireAuth>} />
                 <Route path="/business/announcer" element={<RequireAuth><AnnouncerPage /></RequireAuth>} />
@@ -355,12 +375,18 @@ export default function App() {
                 <Route path="/brand/player/:brandId" element={<RequireAuth><BrandPlayerPage /></RequireAuth>} />
                 <Route path="/brand/announcer/:brandId" element={<RequireAuth><BrandAnnouncerPage /></RequireAuth>} />
                 <Route path="/library" element={<RequireAuth><LibraryPage /></RequireAuth>} />
+                {!__APP_BUILD__ && (
+                <>
                 <Route path="/subscription" element={<RequireAuth><RequireWebPurchase><SubscriptionPage /></RequireWebPurchase></RequireAuth>} />
                 <Route path="/pricing" element={<RequireAuth><RequireWebPurchase><PricingPage /></RequireWebPurchase></RequireAuth>} />
+                </>
+                )}
                 <Route path="/business/register" element={<RequireAuth><BusinessRegisterPage /></RequireAuth>} />
                 <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
                 <Route path="/curator/studio" element={<RequireAuth><CuratorStudioPage /></RequireAuth>} />
                 <Route path="/my/playlists" element={<RequireAuth><MyPlaylistsPage /></RequireAuth>} />
+                {!__APP_BUILD__ && (
+                <>
                 <Route path="/sales" element={<RequireAuth><SalespersonDashboardPage /></RequireAuth>} />
                 <Route path="/enterprise/hq" element={<RequireAuth><FranchiseHqDashboardPage /></RequireAuth>} />
                 <Route path="/enterprise/me" element={<RequireAuth><EnterpriseHqMePage /></RequireAuth>} />
@@ -373,7 +399,10 @@ export default function App() {
                 <Route path="/enterprise/intel" element={<RequireAuth><EnterpriseHqIntelPage /></RequireAuth>} />
                 <Route path="/enterprise/notifications" element={<RequireAuth><EnterpriseHqNotificationsPage /></RequireAuth>} />
                 <Route path="/enterprise/content" element={<RequireAuth><EnterpriseHqContentPage /></RequireAuth>} />
+                </>
+                )}
                 <Route path="/my/playlist/:id" element={<UserPlaylistDetailPage />} />
+                {!__APP_BUILD__ && (
                 <Route
                   path="/admin"
                   element={
@@ -382,9 +411,12 @@ export default function App() {
                     </RequireAdmin>
                   }
                 />
+                )}
               </Route>
               {/* 운영자 셸 — AppShell 밖에 별도 마운트 (소비자 Sidebar/Player/BottomNav 없음).
                   RequireAuth 로 세션 확인 후, OperatorLayout 내부에서 운영자 여부를 게이트. */}
+              {!__APP_BUILD__ && (
+              <>
               <Route element={<RequireAuth><OperatorLayout /></RequireAuth>}>
                 <Route path="/ops" element={<OperatorHomePage />} />
                 {/* Canonical /ops 하위 라우트 — 레지스트리에서 파생, 기존 Admin 패널 재사용 */}
@@ -394,6 +426,8 @@ export default function App() {
                 {/* 알 수 없는 /ops/* — 소비자 홈이 아니라 콘솔 안에서 안전 처리 */}
                 <Route path="/ops/*" element={<OperatorRoutePage />} />
               </Route>
+              </>
+              )}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

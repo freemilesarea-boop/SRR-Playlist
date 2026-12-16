@@ -10,6 +10,9 @@ interface ImportMetaEnv {
   readonly VITE_ANDROID_PUSH_READY?: string;
 }
 
+/** 앱(iOS/Android) 전용 번들이면 true — vite.config.ts 의 define. 웹·테스트에서는 false. */
+declare const __APP_BUILD__: boolean;
+
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }

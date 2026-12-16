@@ -23,7 +23,8 @@ export default function SupportPage() {
               freemilesarea@gmail.com
             </a>
             <p className="mt-1 text-[12px] text-stone-600">
-              평균 1영업일 이내 회신드립니다. 결제·환불 관련 문의는 주문번호를 함께 남겨주시면 빠릅니다.
+              평균 1영업일 이내 회신드립니다.
+              {!__APP_BUILD__ && ' 결제·환불 관련 문의는 주문번호를 함께 남겨주시면 빠릅니다.'}
             </p>
           </div>
         </div>
@@ -44,7 +45,8 @@ export default function SupportPage() {
         <p>아래 주제별로 메일 제목을 적어주시면 빠르게 분류해서 처리해드려요.</p>
         <LegalList
           items={[
-            '[결제/환불] PayApp 정기결제 / 해지 / 환불 요청',
+            // 앱 번들에는 결제 문의 항목을 넣지 않는다(__APP_BUILD__, App Store 2.5.19).
+            ...(__APP_BUILD__ ? [] : ['[결제/환불] PayApp 정기결제 / 해지 / 환불 요청']),
             '[음원] 아티스트 업로드 / 검수 결과 / 재심사 요청',
             '[계정] 로그인 / 회원 정보 수정 / 탈퇴',
             '[사업자] 매장 모드 / 사업자 검증 / 도입 문의',

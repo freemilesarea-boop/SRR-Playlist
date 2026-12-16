@@ -21,10 +21,13 @@ function pageTitle(pathname: string): { eyebrow?: string; title: string } {
   if (p.startsWith('/curator/studio')) return { eyebrow: 'CURATOR', title: '큐레이터 스튜디오' };
   if (p.startsWith('/admin')) return { eyebrow: 'ADMIN', title: '관리자' };
   if (p.startsWith('/profile')) return { eyebrow: 'YOU', title: '내 정보' };
-  if (p.startsWith('/subscription')) return { eyebrow: 'PLAN', title: '구독' };
-  if (p.startsWith('/payment')) return { eyebrow: 'PLAN', title: '결제' };
-  if (p.startsWith('/sales-partners')) return { eyebrow: 'PARTNERS', title: '영업 파트너스' };
-  if (p.startsWith('/salesperson')) return { eyebrow: 'SALES', title: '영업 대시보드' };
+  // 앱 번들에는 결제·영업 화면이 없다(__APP_BUILD__, App Store 2.5.19).
+  if (!__APP_BUILD__) {
+    if (p.startsWith('/subscription')) return { eyebrow: 'PLAN', title: '구독' };
+    if (p.startsWith('/payment')) return { eyebrow: 'PLAN', title: '결제' };
+    if (p.startsWith('/sales-partners')) return { eyebrow: 'PARTNERS', title: '영업 파트너스' };
+    if (p.startsWith('/salesperson')) return { eyebrow: 'SALES', title: '영업 대시보드' };
+  }
   if (p.startsWith('/service')) return { eyebrow: 'SERVICE', title: '서비스' };
   if (p.startsWith('/notice')) return { eyebrow: 'INFO', title: '공지' };
   if (p.startsWith('/support')) return { eyebrow: 'INFO', title: '고객지원' };

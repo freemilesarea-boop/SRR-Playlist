@@ -65,8 +65,9 @@ const IGNORED_REF_HOST_PATTERNS: RegExp[] = [
   /(^|\.)accounts\.kakao\.com$/,
   /(^|\.)appleid\.apple\.com$/,
   /(^|\.)supabase\.co$/,
-  /(^|\.)payapp\.kr$/,
   /(^|\.)nid\.naver\.com$/,
+  // 결제창 복귀(웹 전용). 앱 번들에는 결제 흔적을 남기지 않는다(App Store 2.5.19).
+  ...(__APP_BUILD__ ? [] : [/(^|\.)payapp\.kr$/]),
 ];
 
 const PAID_MEDIUMS = new Set([

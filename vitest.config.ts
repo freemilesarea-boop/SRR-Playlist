@@ -11,6 +11,8 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // 앱 전용 번들 상수 (vite.config.ts). 테스트는 웹 기준.
+  define: { __APP_BUILD__: 'false' },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.ts'],

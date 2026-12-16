@@ -96,6 +96,8 @@ export default function ProfilePage() {
   }, [location.hash]);
 
   useEffect(() => {
+    // 앱 번들에는 영업 화면이 없다(__APP_BUILD__, App Store 2.5.19) — 조회 코드도 넣지 않는다.
+    if (__APP_BUILD__) return;
     let alive = true;
     import('@/lib/salespersonApi')
       .then((m) => m.fetchMySalespersonProfile())
@@ -168,7 +170,8 @@ export default function ProfilePage() {
   // 아티스트가 아닌 사용자는 payout API 가 데이터 없이 정상 응답 → payoutVerified=false 로 안전 fallback.
   // 이 값은 IdentityVerificationSection 의 3-state 분기 (미완료 / 정산정보만 남음 / 준비 완료) 에 쓰인다.
   useEffect(() => {
-    if (!user?.id) return;
+    // 앱 번들에는 정산 계좌 조회를 넣지 않는다(정산 섹션 자체가 없음, App Store 2.5.19).
+    if (__APP_BUILD__ || !user?.id) return;
     let alive = true;
     fetchMyPayoutAccountMasked()
       .then((masked: PayoutAccountMasked | null) => {
@@ -233,7 +236,8 @@ export default function ProfilePage() {
     // 설정·목록형 화면이다. 폭을 잡지 않으면 태블릿에서 "구독 관리" 라벨과
     // 오른쪽 화살표가 1200px 떨어져 한 줄로 안 읽힌다.
     <div className="app-tap-area app-settings-cols space-y-8 px-4 pb-8 pt-6 sm:px-6 lg:mx-auto lg:max-w-3xl">
-      <EnterprisePaymentBanner />
+      {/* 앱 번들에는 본사 결제 배너를 넣지 않는다(__APP_BUILD__ 빌드 상수, App Store 2.5.19). */}
+      {!__APP_BUILD__ && <EnterprisePaymentBanner />}
       <header className="flex items-center gap-4">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-soft text-2xl font-bold text-bg">
           {(profile?.nickname ?? user?.email ?? '?').slice(0, 1).toUpperCase()}
@@ -505,8 +509,9 @@ function WithdrawConfirmModal({
           <div>
             <h3 className="text-base font-bold">정말 탈퇴할까요?</h3>
             <p className="mt-1 text-xs leading-relaxed text-ink-mute">
-              회원 탈퇴 시 계정 이용이 중단되며, 결제 및 정산 관련 기록은 관련 법령에 따라 보관될
-              수 있어요.
+              {__APP_BUILD__
+                ? '회원 탈퇴 시 계정 이용이 중단되며, 이용 기록은 관련 법령에 따라 보관될 수 있어요.'
+                : '회원 탈퇴 시 계정 이용이 중단되며, 결제 및 정산 관련 기록은 관련 법령에 따라 보관될 수 있어요.'}
             </p>
           </div>
         </div>
