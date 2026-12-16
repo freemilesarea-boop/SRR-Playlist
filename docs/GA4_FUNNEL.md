@@ -78,3 +78,17 @@ select event_name, status, count(*) from ga4_conversion_events group by 1,2;
 select date_trunc('day', signup_completed_at) d, count(*), count(signup_ga_claimed_at)
   from users where signup_completed_at > now() - interval '7 days' group by 1 order by 1;
 ```
+
+## 6. 슬랙 · oogam 알림 (0581)
+
+`admin_notifications` 에 한 줄 넣으면 기존 경로로 슬랙(`notification_slack_webhook_url`)과
+oogam(`oogam_report_token`)에 함께 전달됩니다(1분 주기).
+
+| 종류(kind) | 언제 | 내용 |
+|---|---|---|
+| `member_signup` | 가입 완료(필수 정보 + 이메일 인증 / OAuth 온보딩) 시 1회 | 이름(닉네임), 회원 유형, 가입 방법, 유입 채널(UTM), 본인 응답 |
+| `payment_paid` | 결제 승인으로 status 가 paid 가 될 때 1회 | 첫 유료 결제(가입 유입 채널) / 정기결제 갱신(누적 횟수), 금액, 요금제 |
+| `payment_refunded` | 환불 시 1회 | 금액, 요금제 |
+
+이메일·전화번호는 넣지 않습니다(이메일 앞부분과 같은 기본 닉네임도 생략). 실패·취소·결제창 이탈은
+알림 없음(미납은 기존 '결제 확인 필요' 알림). 같은 웹훅 재전송은 상태 변화가 없어 알림이 다시 가지 않습니다.
