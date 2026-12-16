@@ -54,6 +54,8 @@ const CATEGORY_BADGE: Record<MemberCategory, { label: string; className: string 
   individual: { label: '👤 일반', className: 'bg-ink/5 text-ink-mute ring-line/10' },
 };
 
+const BACKGROUND_REFRESH_MIN_MS = 60_000;
+
 export default function MembersList() {
   const [rows, setRows] = useState<MemberRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,24 +86,42 @@ export default function MembersList() {
     };
   }
 
+  // 마지막으로 목록을 제대로 받은 시각. 탭 복귀 새로고침을 너무 자주 하지 않게 한다.
+  const lastLoadedAtRef = useRef(0);
+
   /**
    * 처음부터 다시 받는다. keepCount 면 "더 보기" 로 펼쳐 둔 만큼 받는다 — 탭 복귀 새로고침이
    * 300번째 회원을 보던 사람을 처음 100명으로 되돌리지 않게.
+   * background 면 이미 보이는 목록을 그대로 두고 조용히 받는다 — 실패해도 오류 화면으로
+   * 바꾸지 않고 토스트만 띄운다 (예전에는 탭을 다녀올 때 한 번 늦으면 목록이 통째로 사라졌다).
+   * DB 응답 지연(57014)은 한 번 자동으로 다시 시도한다.
    */
-  async function load(opts?: { keepCount?: boolean }) {
+  async function load(opts?: { keepCount?: boolean; background?: boolean }) {
     const id = ++reqIdRef.current;
     const limit = opts?.keepCount ? Math.max(MEMBER_PAGE_SIZE, loadedRef.current) : MEMBER_PAGE_SIZE;
-    setLoading(true);
-    setError(null);
+    const quiet = !!opts?.background && rows.length > 0 && !error;
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     try {
-      const data = await fetchMemberList({ ...filterArgs(), limit, offset: 0 });
+      const args = { ...filterArgs(), limit, offset: 0 };
+      let data: MemberRow[];
+      try {
+        data = await fetchMemberList(args);
+      } catch (e) {
+        if (id !== reqIdRef.current || classifyAdminError(e).kind !== 'timeout') throw e;
+        data = await fetchMemberList(args);
+      }
       if (id !== reqIdRef.current) return;
       setRows(data);
       loadedRef.current = data.length;
       setHasMore(data.length === limit);
+      lastLoadedAtRef.current = Date.now();
     } catch (e) {
       if (id !== reqIdRef.current) return;
-      setError(classifyAdminError(e));
+      if (quiet) toast.error(friendlyError(e, '회원 목록을 새로고침하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+      else setError(classifyAdminError(e));
     } finally {
       if (id === reqIdRef.current) setLoading(false);
     }
@@ -150,10 +170,15 @@ export default function MembersList() {
   // 붙잡고 있어서, 필터를 걸어 둔 채 탭을 다녀오면 필터 없는 목록으로 조용히 바뀌었다.
   const loadRef = useRef(load);
   loadRef.current = load;
+  // focus 와 visibilitychange 는 탭 복귀 때 같이 오고, 창 전환마다 오므로 1분에 한 번만 받는다.
   useEffect(() => {
-    const onFocus = () => void loadRef.current({ keepCount: true });
+    const refresh = () => {
+      if (Date.now() - lastLoadedAtRef.current < BACKGROUND_REFRESH_MIN_MS) return;
+      void loadRef.current({ keepCount: true, background: true });
+    };
+    const onFocus = refresh;
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') void loadRef.current({ keepCount: true });
+      if (document.visibilityState === 'visible') refresh();
     };
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
@@ -358,7 +383,7 @@ export default function MembersList() {
     },
   ], []);
 
-  if (error) return <AdminErrorState error={error} onRetry={load} />;
+  if (error) return <AdminErrorState error={error} onRetry={() => load({ keepCount: true })} />;
 
   return (
     <div className="space-y-4">

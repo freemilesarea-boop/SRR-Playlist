@@ -54,7 +54,13 @@ beforeEach(() => {
   updateUserRole.mockResolvedValue(undefined);
   updateUserPlan.mockResolvedValue(undefined);
 });
-afterEach(() => cleanup());
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+/** 탭 복귀 새로고침은 1분에 한 번 — 시계를 1분 넘게 돌려 둔다. */
+function advanceClock(ms = 61_000) {
+  const now = Date.now() + ms;
+  vi.spyOn(Date, 'now').mockReturnValue(now);
+}
 
 async function ready() {
   render(<MembersList />);
@@ -242,6 +248,7 @@ describe('MembersList — 더 보기 (100명씩)', () => {
     );
     fireEvent.click(await screen.findByRole('button', { name: /더 보기/ }));
     await screen.findByText('회원p199');
+    advanceClock();
     fireEvent(window, new Event('focus'));
     await waitFor(() =>
       expect(fetchMemberList).toHaveBeenLastCalledWith(
@@ -349,5 +356,47 @@ describe('MembersList — 플랜 변경 (확인 단계 추가)', () => {
     fireEvent.click(screen.getByRole('button', { name: '취소' }));
     expect(updateUserPlan).not.toHaveBeenCalled();
     expect(sel.value).toBe('free');
+  });
+});
+
+describe('MembersList — 안정화 (응답 지연·탭 복귀)', () => {
+  it('1분 안에 탭에 돌아오면 다시 받지 않는다', async () => {
+    render(<MembersList />);
+    await screen.findByText('회원m1');
+    const calls = fetchMemberList.mock.calls.length;
+    fireEvent(window, new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(fetchMemberList.mock.calls.length).toBe(calls);
+  });
+
+  it('탭 복귀 새로고침이 실패해도 목록은 그대로, 토스트만 띄운다', async () => {
+    render(<MembersList />);
+    await screen.findByText('회원m1');
+    fetchMemberList.mockRejectedValue({ code: '57014', message: 'canceling statement due to statement timeout' });
+    advanceClock();
+    fireEvent(window, new Event('focus'));
+    await waitFor(() => expect(error).toHaveBeenCalled());
+    expect(screen.getByText('회원m1')).toBeTruthy();
+    expect(screen.queryByText('응답이 늦어요')).toBeNull();
+  });
+
+  it('응답 지연(57014)은 한 번 자동으로 다시 시도한다', async () => {
+    fetchMemberList
+      .mockRejectedValueOnce({ code: '57014', message: 'canceling statement due to statement timeout' })
+      .mockResolvedValue([M1]);
+    render(<MembersList />);
+    await screen.findByText('회원m1');
+    expect(fetchMemberList).toHaveBeenCalledTimes(2);
+  });
+
+  it('두 번 다 늦으면 "응답이 늦어요" 와 다시 시도 버튼을 보여준다', async () => {
+    fetchMemberList.mockRejectedValue({ code: '57014', message: 'canceling statement due to statement timeout' });
+    render(<MembersList />);
+    await screen.findByText('응답이 늦어요');
+    fetchMemberList.mockReset();
+    fetchMemberList.mockResolvedValue([M1]);
+    fireEvent.click(screen.getByRole('button', { name: /다시 시도/ }));
+    await screen.findByText('회원m1');
   });
 });
