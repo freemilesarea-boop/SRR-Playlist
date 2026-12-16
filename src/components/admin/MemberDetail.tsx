@@ -35,6 +35,8 @@ import {
   fetchAdminMemberSignupSource, signupSourceLabel, SIGNUP_SOURCE_CONTEXT_LABEL,
   type AdminSignupSource, type SignupSourceContext,
 } from '@/lib/signupSource';
+import { fetchMemberAcquisition, type MemberAcquisition } from '@/lib/acquisitionAdminApi';
+import { acqChannelLabel } from '@/lib/acquisition';
 
 type DangerAction = 'disable' | 'enable' | 'withdraw' | 'withdraw_repair' | 'mask_pii' | 'password_reset' | 'force_signout';
 interface PendingAction {
@@ -72,6 +74,7 @@ export default function MemberDetail({
 }) {
   const [data, setData] = useState<MemberDetailType | null>(null);
   const [signupSource, setSignupSource] = useState<AdminSignupSource | null>(null);
+  const [acq, setAcq] = useState<MemberAcquisition | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingAction | null>(null);
@@ -215,6 +218,16 @@ export default function MemberDetail({
       setActionBusy(false);
     }
   }
+
+  // 0580 — 자동 유입 경로·가입 완료·유료 여부. 부가 정보라 실패해도 상세 화면은 그대로.
+  useEffect(() => {
+    let alive = true;
+    setAcq(null);
+    fetchMemberAcquisition(userId)
+      .then((r) => { if (alive) setAcq(r); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [userId]);
 
   // 0535 — 가입 경로. 부가 정보라 실패해도 상세 화면은 그대로 둔다.
   useEffect(() => {
@@ -536,6 +549,35 @@ export default function MemberDetail({
                 </button>
               )}
             </section>
+
+            {/* 자동 유입 경로 (0580) — 과거 가입자는 '미확인' */}
+            {acq && (
+              <section>
+                <h4 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-mute">
+                  <Megaphone size={14} /> 유입 · 가입 · 유료
+                </h4>
+                <div className="rounded-xl bg-bg-card px-3 py-2.5 ring-1 ring-line/10">
+                  <p className="text-sm font-semibold">
+                    {acq.channel ? acqChannelLabel(acq.channel) : '미확인'}
+                    {(acq.utm_source || acq.utm_campaign) && (
+                      <span className="ml-1 font-normal text-ink-mute">
+                        · {[acq.utm_source, acq.utm_medium, acq.utm_campaign].filter(Boolean).join(' / ')}
+                      </span>
+                    )}
+                    {!acq.utm_source && acq.ref_host && (
+                      <span className="ml-1 font-normal text-ink-mute">· {acq.ref_host}</span>
+                    )}
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-mute">
+                    가입 완료 {acq.signup_completed_at ? new Date(acq.signup_completed_at).toLocaleDateString('ko-KR') : '미완료'}
+                    {' · '}
+                    {acq.first_paid_at
+                      ? `첫 유료 ${new Date(acq.first_paid_at).toLocaleDateString('ko-KR')} (총 ${acq.paid_count}건)`
+                      : '유료 결제 없음'}
+                  </p>
+                </div>
+              </section>
+            )}
 
             {/* 알게 된 경로 (응답이 있을 때만 노출) */}
             {signupSource && (

@@ -80,6 +80,7 @@ const MembersList = lazy(() => import('@/components/admin/MembersList'));
 const MemberBroadcastPanel = lazy(() => import('@/components/admin/MemberBroadcastPanel'));
 const StreamingAnalytics = lazy(() => import('@/components/admin/StreamingAnalytics'));
 const RevenueManagement = lazy(() => import('@/components/admin/RevenueManagement'));
+const AcquisitionFunnelPanel = lazy(() => import('@/components/admin/AcquisitionFunnelPanel'));
 const SubscriptionRequests = lazy(() => import('@/components/admin/SubscriptionRequests'));
 const ContentManagement = lazy(() => import('@/components/admin/ContentManagement'));
 const RecommendationTester = lazy(() => import('@/components/admin/RecommendationTester'));
@@ -164,6 +165,7 @@ type Tab =
   | 'streaming-v2'
   | 'settlement-v2'
   | 'revenue'
+  | 'acquisition'
   | 'subscriptions'
   | 'promotions'
   | 'payment-sync'
@@ -237,6 +239,7 @@ const TABS: Array<{ key: Tab; label: string; icon: React.ReactNode; superOnly?: 
   // settlement-v2 병합.
   { key: 'streaming-v2', label: 'v2 관측 (Shadow)', icon: <Headphones size={14} />, superOnly: true },
   { key: 'revenue', label: '매출', icon: <Wallet size={14} /> },
+  { key: 'acquisition', label: '유입·전환', icon: <Compass size={14} /> },
   { key: 'subscriptions', label: '구독신청', icon: <CreditCard size={14} /> },
   { key: 'promotions', label: '프로모션', icon: <Ticket size={14} /> },
   { key: 'payment-sync', label: '결제 동기화', icon: <CreditCard size={14} /> },
@@ -684,6 +687,7 @@ export default function AdminPage() {
           {tab === 'streaming' && <StreamingAnalytics />}
           {tab === 'streaming-v2' && <ShadowV2Panel initialView={mergedView ?? undefined} />}
           {tab === 'revenue' && <RevenueManagement />}
+          {tab === 'acquisition' && <AcquisitionFunnelPanel />}
           {tab === 'subscriptions' && <SubscriptionRequests />}
           {tab === 'promotions' && <PromotionCodes />}
           {tab === 'payment-sync' && <PaymentSyncTool />}

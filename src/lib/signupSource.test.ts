@@ -7,12 +7,12 @@ import {
 } from './signupSource';
 
 describe('signupSource', () => {
-  it('선택하지 않으면 막는다', () => {
-    expect(validateSignupSource(EMPTY_SIGNUP_SOURCE)).not.toBeNull();
+  it('선택하지 않아도 막지 않는다(선택 항목)', () => {
+    expect(validateSignupSource(EMPTY_SIGNUP_SOURCE)).toBeNull();
   });
 
-  it('기타는 내용까지 적어야 한다', () => {
-    expect(validateSignupSource({ source: 'other', detail: '  ' })).not.toBeNull();
+  it('기타에 내용을 안 적어도 막지 않는다', () => {
+    expect(validateSignupSource({ source: 'other', detail: '  ' })).toBeNull();
     expect(validateSignupSource({ source: 'other', detail: '전시회' })).toBeNull();
   });
 

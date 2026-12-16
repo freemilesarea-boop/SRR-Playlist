@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { canShowPurchaseUi } from '@/lib/purchaseGate';
 import { useWakeLock } from '@/hooks/useWakeLock';
+import { useSignupConversion } from '@/hooks/useSignupConversion';
 import { useTrackVisit } from '@/hooks/useTrackVisit';
 import { usePlayerStore } from '@/store/playerStore';
 import { useBusinessStore } from '@/store/businessStore';
@@ -242,6 +243,7 @@ export default function App() {
   useEffect(() => () => { void syncBackgroundPlayback(false); }, []);
 
   useTrackVisit();
+  useSignupConversion();
 
   if (!isSupabaseConfigured) {
     return <ConfigMissingScreen />;
