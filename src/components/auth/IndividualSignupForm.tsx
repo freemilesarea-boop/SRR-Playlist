@@ -3,6 +3,8 @@ import { useAuthStore } from '@/store/authStore';
 import { supabase } from '@/lib/supabase';
 import { friendlyError } from '@/lib/errorMessages';
 import { toast } from '@/store/toastStore';
+import SignupSourceField from '@/components/auth/SignupSourceField';
+import { EMPTY_SIGNUP_SOURCE, signupSourceMetadata, type SignupSourceValue } from '@/lib/signupSource';
 
 interface Props {
   onDone: (email: string) => void;
@@ -14,6 +16,8 @@ export default function IndividualSignupForm({ onDone }: Props) {
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
   const [fullName, setFullName] = useState('');
+  // 선택 항목 — 고르지 않아도 가입 가능. 자동 유입 경로(acq_*)와 별도 필드(signup_source)로 저장.
+  const [signupSource, setSignupSource] = useState<SignupSourceValue>(EMPTY_SIGNUP_SOURCE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,6 +44,7 @@ export default function IndividualSignupForm({ onDone }: Props) {
       await signUpWithPassword(email.trim(), password, fullName.trim(), {
         account_type: 'individual',
         full_name: fullName.trim(),
+        ...signupSourceMetadata(signupSource, 'individual_signup'),
       });
       // 2) auth.users 가 생성된 후, public.users 가 trigger 로 자동 생성되거나
       //    이메일 인증 메일 발송. 이메일 인증 후 로그인 시점에 본인 정보 업데이트.
@@ -100,6 +105,8 @@ export default function IndividualSignupForm({ onDone }: Props) {
       <Field label="비밀번호 확인 *">
         <input type="password" required minLength={6} value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} autoComplete="new-password" className="input" />
       </Field>
+
+      <SignupSourceField value={signupSource} onChange={setSignupSource} disabled={busy} />
 
       {error && <p className="text-xs text-red-300">{error}</p>}
 

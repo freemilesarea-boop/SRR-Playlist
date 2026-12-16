@@ -22,11 +22,16 @@ import { installGlobalErrorTelemetry } from './lib/globalErrorTelemetry';
 import { installVolumeTrace, startVolumeTraceLogger } from './lib/volumeTrace';
 import { formatTimeline } from './lib/playbackDiag';
 import { reloadLosesAutoplay } from './lib/gestureReloadPolicy';
+import { captureAcquisition } from './lib/acquisition';
 
 // X6.26 — production 빌드 + srr-playlist.vercel.app 접속이면 www.deudda.com 으로
 // 즉시 replace redirect. createRoot / SW / Sentry 호출 이전에 실행해 부분 상태 누락 방지.
 // 네이티브 앱(Capacitor)은 localhost origin 이라 대상 아님이지만, 방어적으로 명시 가드.
 if (!isNativeApp()) redirectToProductionIfNeeded();
+
+// 0580 — 유입 경로(UTM·리퍼러) 분류. 라우터가 URL 을 바꾸기 전, 부팅 직후 1회.
+// 최초 유입은 가입 때 users.acq_* 로 옮겨진다(acquisition.ts).
+captureAcquisition();
 
 // Capacitor 네이티브 쉘 초기화(상태바/스플래시/하드웨어 back). 웹에서는 no-op.
 void initNativeShell();

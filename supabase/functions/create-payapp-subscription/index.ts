@@ -97,7 +97,10 @@ serve(async (req) => {
   const user = userRes.user;
 
   // 입력 파싱
-  let body: { plan_type?: string; recvphone?: string; promotion_code?: string } = {};
+  let body: {
+    plan_type?: string; recvphone?: string; promotion_code?: string;
+    ga_client_id?: string | null; ga_session_id?: string | null;
+  } = {};
   try {
     body = await req.json();
   } catch {
@@ -106,6 +109,11 @@ serve(async (req) => {
   const planType = body.plan_type;
   const recvphone = (body.recvphone ?? '').replace(/\D/g, '');
   const promotionCode = (body.promotion_code ?? '').trim();
+  // 0580 — GA4 Measurement Protocol 용 client/session id. 형식이 맞을 때만 저장(아니면 null).
+  const gaClientId = typeof body.ga_client_id === 'string' && /^\d{1,12}\.\d{1,12}$/.test(body.ga_client_id)
+    ? body.ga_client_id : null;
+  const gaSessionId = typeof body.ga_session_id === 'string' && /^\d{1,12}$/.test(body.ga_session_id)
+    ? body.ga_session_id : null;
   // X6.22 — 아티스트 플랜 분기 (artist_general 6,900 / artist_student 4,900)
   const ALLOWED_PLANS = ['individual', 'business', 'artist_general', 'artist_student'] as const;
   if (!ALLOWED_PLANS.includes(planType as (typeof ALLOWED_PLANS)[number])) {
@@ -239,6 +247,8 @@ serve(async (req) => {
     discount_amount: promoDiscount,
     original_amount: originalAmount,
     final_amount: chargeAmount,
+    ga_client_id: gaClientId,
+    ga_session_id: gaSessionId,
   }).select('id').single();
 
   // 선착순 예약 단계에서 이미 사용기록(redemption) 생성됨 → order/subscription id 만 연결

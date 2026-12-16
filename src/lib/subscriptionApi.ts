@@ -61,8 +61,15 @@ export async function createPayappSubscription(payload: {
   recvphone: string;
   promotion_code?: string | null;
 }): Promise<{ ok: boolean; payurl?: string; order_no?: string; error?: string; reason?: string }> {
+  // 0580 — GA client/session id 를 주문에 붙여 두면, 서버가 결제 승인을 확인한 뒤 보내는
+  // GA4 purchase 가 같은 GA 사용자·세션에 이어진다. 개인정보 아님(GA 쿠키 난수).
+  let gaIds: { ga_client_id: string | null; ga_session_id: string | null } = { ga_client_id: null, ga_session_id: null };
+  try {
+    const { getGaIds } = await import('@/lib/acquisition');
+    gaIds = await getGaIds();
+  } catch { /* noop */ }
   const { data, error } = await supabase.functions.invoke('create-payapp-subscription', {
-    body: payload,
+    body: { ...payload, ...gaIds },
   });
   if (error) {
     // non-2xx 응답 body(예: {error,reason})를 error.context 에서 추출 — 프로모션 마감 등 사유 전달

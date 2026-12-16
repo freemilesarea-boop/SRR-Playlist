@@ -28,7 +28,8 @@ export type SignupSourceContext =
   | 'enterprise_hq_apply'
   | 'enterprise_store_join'
   | 'enterprise_brand_signup'
-  | 'enterprise_store_signup';
+  | 'enterprise_store_signup'
+  | 'individual_signup';
 
 export const SIGNUP_SOURCE_CONTEXT_LABEL: Record<SignupSourceContext, string> = {
   business_signup: '사업자 회원가입',
@@ -37,6 +38,7 @@ export const SIGNUP_SOURCE_CONTEXT_LABEL: Record<SignupSourceContext, string> = 
   enterprise_store_join: '가맹점 연결',
   enterprise_brand_signup: '브랜드 본사 가입',
   enterprise_store_signup: '가맹점 가입',
+  individual_signup: '일반 회원가입',
 };
 
 export interface SignupSourceValue {
@@ -50,10 +52,12 @@ export function signupSourceLabel(key: string | null | undefined): string {
   return SIGNUP_SOURCES.find((s) => s.key === key)?.label ?? (key || '—');
 }
 
-/** 폼 검증 — 선택은 필수, "기타" 는 내용까지 필수. */
-export function validateSignupSource(v: SignupSourceValue): string | null {
-  if (!v.source) return '어디서 알게 되셨는지 선택해주세요.';
-  if (v.source === 'other' && !v.detail.trim()) return '어디서 알게 되셨는지 적어주세요.';
+/**
+ * 폼 검증 — 선택 항목이다(2026-12-16 필수 해제). 고르지 않아도, "기타" 에 내용을
+ * 적지 않아도 가입을 막지 않는다. 자동으로 잡힌 유입 경로(acquisition.ts, users.acq_*)와는
+ * 별개 필드로 저장된다. 호출부 호환을 위해 함수는 남겨 두고 항상 null 을 돌려준다.
+ */
+export function validateSignupSource(_v: SignupSourceValue): string | null {
   return null;
 }
 

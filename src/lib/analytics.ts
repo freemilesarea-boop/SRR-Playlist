@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { readSessionTouch } from './acquisition';
 
 const SESSION_KEY = 'srr-session-id';
 const SESSION_AT_KEY = 'srr-session-at';
@@ -32,6 +33,11 @@ function detectDeviceType(): string {
   return 'desktop';
 }
 
+function refOrigin(ref: string | null): string | null {
+  if (!ref) return null;
+  try { return new URL(ref).origin; } catch { return null; }
+}
+
 let lastVisitPath: string | null = null;
 let lastVisitAt = 0;
 
@@ -43,13 +49,21 @@ export async function trackVisit(path: string, userId: string | null) {
   lastVisitAt = now;
 
   try {
+    // 0580 — 이번 세션의 진입 채널(관리자 유입 퍼널의 방문자/방문 집계용).
+    // 리퍼러는 origin 만 남긴다(전체 URL 의 쿼리·토큰이 저장되지 않게).
+    const touch = readSessionTouch();
     await supabase.from('visitor_events').insert({
       user_id: userId,
       session_id: getSessionId(),
       path,
-      referrer: typeof document !== 'undefined' ? document.referrer || null : null,
+      referrer: refOrigin(typeof document !== 'undefined' ? document.referrer : null),
       user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
       device_type: detectDeviceType(),
+      anonymous_id: getAnonymousId(),
+      channel: touch?.channel ?? null,
+      utm_source: touch?.utm_source ?? null,
+      utm_medium: touch?.utm_medium ?? null,
+      utm_campaign: touch?.utm_campaign ?? null,
     });
   } catch {
     /* analytics 실패는 사용자 경험에 영향 주지 않음 */

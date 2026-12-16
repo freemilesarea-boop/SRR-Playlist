@@ -257,8 +257,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signUpWithPassword: async (email, password, nickname, metadata) => {
+    // 0580 — 최초 유입 경로(acq_*)를 함께 실어 auth 트리거가 users 로 옮기게 한다.
+    // 이메일 인증 메일을 다른 기기/브라우저에서 열어도 출처가 유지된다.
+    const { acquisitionMetadata } = await import('@/lib/acquisition');
     const data: Record<string, string | null | undefined> = {
       nickname: nickname || email.split('@')[0],
+      ...acquisitionMetadata(),
       ...(metadata ?? {}),
     };
      

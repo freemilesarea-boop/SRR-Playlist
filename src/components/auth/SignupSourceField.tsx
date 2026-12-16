@@ -11,7 +11,7 @@ export default function SignupSourceField({ value, onChange, disabled }: Props) 
   return (
     <div className="space-y-1.5">
       <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-mute">
-        어디서 알게 되셨나요? *
+        어디서 듣다를 알게 되셨나요? <span className="normal-case font-normal text-ink-dim">(선택)</span>
       </span>
       <div role="radiogroup" aria-label="알게 된 경로" className="flex flex-wrap gap-1.5">
         {SIGNUP_SOURCES.map((s) => {
