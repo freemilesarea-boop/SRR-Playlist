@@ -19,12 +19,11 @@ export type InquiryType =
   | '계정/로그인 문의'
   | '기타';
 
+// 앱(iOS/Android) 번들에는 결제·정산 문의 유형을 두지 않는다(App Store 2.5.19). 웹은 그대로.
 export const INQUIRY_TYPES: InquiryType[] = [
   '재생 오류',
   '플레이리스트 문의',
-  '결제/구독 문의',
-  '정산 문의',
-  '정산 정보 등록',
+  ...(__APP_BUILD__ ? [] : (['결제/구독 문의', '정산 문의', '정산 정보 등록'] as InquiryType[])),
   '음원 등록 문의',
   '계정/로그인 문의',
   '기타',

@@ -87,7 +87,8 @@ const MORE: NavItem = { to: '#more', label: '더보기', icon: 'more', end: fals
 
 /** 사이드바(웹 lg+)용 전체 메뉴. */
 export function sidebarNavItems(ctx: NavContext): NavItem[] {
-  const items = [HOME, SEARCH, CHARTS, LIBRARY, PLAYLISTS, PRICING, STORE, BRAND, PROFILE];
+  // 앱 번들에는 요금제 메뉴 자체를 넣지 않는다(__APP_BUILD__ 빌드 상수, App Store 2.5.19).
+  const items = [HOME, SEARCH, CHARTS, LIBRARY, PLAYLISTS, ...(__APP_BUILD__ ? [] : [PRICING]), STORE, BRAND, PROFILE];
   return ctx.isCurator ? [...items, STUDIO] : items;
 }
 
@@ -151,20 +152,24 @@ export function nativeMenuSections(ctx: MenuContext): MenuSection[] {
     // 메뉴 이름만으로 "앱 밖에서 산 구독을 쓰는 앱"의 근거가 된다. 앱 메뉴에서는 결제 섹션을 두지 않는다.
     // (웹 사이드바·웹 화면은 그대로.)
 
-    const ops: NavItem[] = [];
-    if (ctx.isEnterpriseHq) {
-      ops.push({ to: '/enterprise/hq', label: '본사 대시보드', icon: 'hq', end: false, desc: '가맹점 관제 · 정산' });
+    // 2026-12-16 App Store 2.5.19: 본사(정산)·영업·아티스트(정산)·관리자 화면은 앱 번들에서 뺐다.
+    // 앱 빌드에서는 이 메뉴도 만들지 않는다. (웹 빌드는 그대로)
+    if (!__APP_BUILD__) {
+      const ops: NavItem[] = [];
+      if (ctx.isEnterpriseHq) {
+        ops.push({ to: '/enterprise/hq', label: '본사 대시보드', icon: 'hq', end: false, desc: '가맹점 관제 · 정산' });
+      }
+      if (ctx.isSalesAgent) {
+        ops.push({ to: '/sales', label: '영업 매장 관리', icon: 'sales', end: false, desc: '내 코드로 등록된 매장' });
+      }
+      if (ctx.isArtist) {
+        ops.push({ to: '/artist', label: '아티스트 스튜디오', icon: 'artist', end: false, desc: '음원 업로드 · 정산' });
+      }
+      if (ctx.isAdmin) {
+        ops.push({ to: '/admin', label: '관리자', icon: 'admin', end: false });
+      }
+      if (ops.length) sections.push({ title: '운영', items: ops });
     }
-    if (ctx.isSalesAgent) {
-      ops.push({ to: '/sales', label: '영업 매장 관리', icon: 'sales', end: false, desc: '내 코드로 등록된 매장' });
-    }
-    if (ctx.isArtist) {
-      ops.push({ to: '/artist', label: '아티스트 스튜디오', icon: 'artist', end: false, desc: '음원 업로드 · 정산' });
-    }
-    if (ctx.isAdmin) {
-      ops.push({ to: '/admin', label: '관리자', icon: 'admin', end: false });
-    }
-    if (ops.length) sections.push({ title: '운영', items: ops });
   }
 
   sections.push({

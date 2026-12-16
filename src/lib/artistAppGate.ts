@@ -12,8 +12,9 @@
 import { isNativeApp } from '@/lib/native';
 
 export function artistToolsInApp(): boolean {
-  return !isNativeApp();
+  // __APP_BUILD__ 는 빌드 상수 — 앱 번들에서는 false 로 접혀 아티스트 정산 코드가 번들에서 빠진다(2.5.19).
+  return !__APP_BUILD__ && !isNativeApp();
 }
 
 export const ARTIST_WEB_ONLY_TITLE = '아티스트 기능은 PC에서 이용할 수 있어요';
-export const ARTIST_WEB_ONLY_BODY = '음원 등록·관리와 정산 확인은 PC 브라우저의 듣다에서 이용해 주세요.';
+export const ARTIST_WEB_ONLY_BODY = '음원 등록·관리는 PC 브라우저의 듣다에서 이용해 주세요.';

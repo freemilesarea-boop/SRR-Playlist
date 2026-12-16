@@ -26,6 +26,11 @@ const ANDROID_PUSH_READY = (() => {
   }
 })();
 
+// 앱(iOS/Android) 번들인지 — `npm run build:app` 이 DEUDDA_APP_BUILD=1 로 빌드한다.
+// true 면 결제·요금제·아티스트 정산·관리자 화면 코드를 번들에서 통째로 뺀다(App Store 2.5.19).
+// 런타임 판정(isNativeApp)과 달리 빌드 상수라서, 꺼진 쪽 코드는 앱 바이너리에 아예 들어가지 않는다.
+const APP_BUILD = process.env.DEUDDA_APP_BUILD === '1';
+
 export default defineConfig({
   plugins: [
     react(),
@@ -134,6 +139,7 @@ export default defineConfig({
     'import.meta.env.VITE_BUILD_HASH': JSON.stringify(BUILD_HASH),
     'import.meta.env.VITE_ANDROID_PUSH_READY': JSON.stringify(ANDROID_PUSH_READY),
     __SW_BUILD_ID__: JSON.stringify(BUILD_ID),
+    __APP_BUILD__: JSON.stringify(APP_BUILD),
     // 16A — SW 자신의 build identity. `/sw.js` URL 은 모든 배포가 같아서
     // 어느 deployment 의 SW 인지 구분할 수 없다. 페이지가 물어보면 이 값을 답한다.
     __SW_BUILD_HASH__: JSON.stringify(BUILD_HASH),

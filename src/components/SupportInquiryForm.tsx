@@ -62,7 +62,8 @@ export default function SupportInquiryForm({
   }, [open, defaultType, user?.email]);
 
   // hooks 모두 호출 후 분기 — PayoutIntakeForm 위임 / 닫힘 상태 / 정상 폼
-  if (defaultType === '정산 정보 등록') {
+  // 앱 번들에는 정산 정보 폼을 넣지 않는다(__APP_BUILD__ 빌드 상수, App Store 2.5.19).
+  if (!__APP_BUILD__ && defaultType === '정산 정보 등록') {
     return (
       <PayoutIntakeForm
         open={open}

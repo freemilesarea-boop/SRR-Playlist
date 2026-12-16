@@ -30,7 +30,8 @@ import { isNativeApp } from '@/lib/native';
  * 을 직접 부르면 나중에 정책이 바뀌었을 때 빠뜨리는 곳이 생긴다.
  */
 export function canShowPurchaseUi(): boolean {
-  return !isNativeApp();
+  // __APP_BUILD__ 는 빌드 상수 — 앱 번들에서는 false 로 접혀 결제 UI 코드가 번들에서 빠진다(2.5.19).
+  return !__APP_BUILD__ && !isNativeApp();
 }
 
 /** 앱에서 결제 화면에 들어왔을 때 보여줄 안내 문구. */

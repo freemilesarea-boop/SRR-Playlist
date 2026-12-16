@@ -159,9 +159,10 @@ export const OPERATOR_ROUTES: OperatorRouteEntry[] = [
 ];
 
 /** App.tsx 라우트 등록용: '/ops'(홈) 을 제외한 모든 canonicalPath. :param 세그먼트 포함. */
-export const OPERATOR_ROUTE_PATHS: string[] = OPERATOR_ROUTES
-  .filter((r) => r.canonicalPath !== '/ops')
-  .map((r) => r.canonicalPath);
+// @__PURE__ — 앱 빌드(__APP_BUILD__)에서는 /ops 라우트를 등록하지 않는다. 순수 표시가 있어야
+// 쓰지 않을 때 이 모듈(정산·결제 메뉴 이름 포함)이 앱 번들에서 통째로 빠진다(App Store 2.5.19).
+export const OPERATOR_ROUTE_PATHS: string[] = /* @__PURE__ */ (() =>
+  OPERATOR_ROUTES.filter((r) => r.canonicalPath !== '/ops').map((r) => r.canonicalPath))();
 
 // ── 조회/파생 헬퍼 (순수) ──────────────────────────────────────────────────────
 type RoleGated = { roles: OperatorRole[]; superOnly?: boolean };

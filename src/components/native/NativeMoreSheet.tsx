@@ -48,7 +48,8 @@ export default function NativeMoreSheet({ onClose }: Props) {
   const [isSalesAgent, setIsSalesAgent] = useState(false);
   const userId = user?.id ?? null;
   useEffect(() => {
-    if (!userId) return;
+    // 앱 번들에는 영업 화면이 없다(__APP_BUILD__, App Store 2.5.19) — 조회 코드도 넣지 않는다.
+    if (__APP_BUILD__ || !userId) return;
     let alive = true;
     void import('@/lib/salespersonApi')
       .then((m) => m.fetchMySalespersonProfile())
