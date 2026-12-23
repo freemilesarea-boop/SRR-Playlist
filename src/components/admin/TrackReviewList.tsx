@@ -8,6 +8,7 @@ import RejectReasonSelector from '@/components/admin/RejectReasonSelector';
 import { checkTrackTitle, TITLE_ISSUE_SHORT } from '@/lib/titleRules';
 import { recordReviewDetail, type ReviewDetail } from '@/lib/reviewSymptoms';
 import { fetchSegmentQc, formatClock, segmentSignals, type SegmentQcRow } from '@/lib/segmentQc';
+import { assistTitle, fetchReviewAssist, LEVEL_LABEL, symptomLabel, type ReviewAssistRow } from '@/lib/reviewAssist';
 import { useFreshFetch } from '@/hooks/useFreshFetch';
 import {
   listPendingReviewTracks,
@@ -56,6 +57,9 @@ export default function TrackReviewList() {
   const [openLyricsId, setOpenLyricsId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [artistId, setArtistId] = useState<string | null>(null);
+  // 0584 검수 보조: 'risk' = 반려 위험 높은 곡부터
+  const [sort, setSort] = useState<'risk' | null>(null);
+  const [assistByTrack, setAssistByTrack] = useState<Map<string, ReviewAssistRow>>(new Map());
   const [counts, setCounts] = useState<PendingReviewCounts>({ total: 0, by_artist: [] });
   const [modal, setModal] = useState<{
     kind: ActionKind;
@@ -77,7 +81,7 @@ export default function TrackReviewList() {
     setLoading(true);
     try {
       const [data, cnt] = await Promise.all([
-        listPendingReviewTracks({ limit: PAGE_SIZE, offset: page * PAGE_SIZE, artistId }),
+        listPendingReviewTracks({ limit: PAGE_SIZE, offset: page * PAGE_SIZE, artistId, sort }),
         countPendingReviewTracks(),
       ]);
       setRows(data);
@@ -86,6 +90,12 @@ export default function TrackReviewList() {
 
       // 예측 배치 fetch (실패 silent — badge 만 못 보임)
       const ids = data.map((r) => r.track_id);
+      fetchReviewAssist(ids)
+        .then(setAssistByTrack)
+        .catch((e) => {
+          console.warn('[TrackReviewList] review assist fetch failed:', e);
+          setAssistByTrack(new Map());
+        });
       fetchSegmentQc(ids)
         .then(setSegmentQcByTrack)
         .catch((e) => {
@@ -113,9 +123,9 @@ export default function TrackReviewList() {
     } finally {
       setLoading(false);
     }
-  }, [page, artistId]);
+  }, [page, artistId, sort]);
 
-  useFreshFetch(load, [page, artistId]);
+  useFreshFetch(load, [page, artistId, sort]);
 
   // 0155 — 검수 self-heal: 플레이어가 메타데이터를 읽으면 duration/content_type 을 트랙에 백필.
   // 업로드 시 duration 이 기록되지 않아 발매 게이트(duration>0)에 막힌 곡을 자동 복구한다.
@@ -374,6 +384,18 @@ export default function TrackReviewList() {
             ))}
           </select>
         )}
+        <select
+          value={sort ?? ''}
+          onChange={(e) => {
+            setSort(e.target.value === 'risk' ? 'risk' : null);
+            setPage(0);
+          }}
+          className="input w-auto max-w-[200px] text-xs"
+          title="반려 위험도는 자동 분석 참고용이에요. 판정은 직접 들어 보고 해 주세요."
+        >
+          <option value="">기본 순서</option>
+          <option value="risk">반려 위험 높은 순</option>
+        </select>
       </div>
 
       {/* 일괄 작업 툴바 — 스크롤 시 상단 sticky 유지해 선택 → 액션 동선 단축 */}
@@ -464,7 +486,11 @@ export default function TrackReviewList() {
                         <p className="truncate text-sm font-semibold">{r.title}</p>
                         {/* X6.64: 자동 예측 badge — track_pattern_predictions (0333) 기반 */}
                         <PredictionBadges predictions={predictionsByTrack.get(r.track_id) ?? []} />
-                        <SegmentQcBadges row={segmentQcByTrack.get(r.track_id)} />
+                        {assistByTrack.has(r.track_id) ? (
+                          <ReviewAssistBadges row={assistByTrack.get(r.track_id)!} />
+                        ) : (
+                          <SegmentQcBadges row={segmentQcByTrack.get(r.track_id)} />
+                        )}
                         {checkTrackTitle(r.title ?? '').issues.map((i) => (
                           <span key={i.code} title={i.message}
                             className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-500/25 dark:text-amber-200">
@@ -554,6 +580,7 @@ export default function TrackReviewList() {
 
                   {r.audio_url && (
                     <audio
+                      id={`review-audio-${r.track_id}`}
                       src={r.audio_url}
                       controls
                       preload="metadata"
@@ -564,6 +591,7 @@ export default function TrackReviewList() {
                       }}
                     />
                   )}
+                  {r.audio_url && <ListenFirst trackId={r.track_id} row={assistByTrack.get(r.track_id)} />}
 
                   {/* 0155 — 재생 가능/발매 게이트 진단 */}
                   <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
@@ -1126,6 +1154,63 @@ function PredictionBadges({ predictions }: { predictions: TrackPredictionRow[] }
  * 0548: 구간별 음질 분석 신호. 자동 판정이 아니라 '먼저 들어 볼 곡·지점' 참고용.
  * 근거와 기준은 src/lib/segmentQc.ts 머리말 참고.
  */
+/** 0584 검수 보조 — 반려 위험도 등급 + 의심 증상 (자동 분석 참고용) */
+function ReviewAssistBadges({ row }: { row: ReviewAssistRow }) {
+  if (!row.level) return null;
+  const tone =
+    row.level === 'high'
+      ? 'bg-rose-100 text-rose-900 ring-rose-300/40 dark:bg-rose-500/20 dark:text-rose-200 dark:ring-rose-400/30'
+      : row.level === 'mid'
+        ? 'bg-amber-100 text-amber-900 ring-amber-300/40 dark:bg-amber-500/25 dark:text-amber-200 dark:ring-amber-400/30'
+        : 'bg-emerald-100 text-emerald-900 ring-emerald-300/40 dark:bg-emerald-500/20 dark:text-emerald-200 dark:ring-emerald-400/30';
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1" title={assistTitle(row)}>
+      <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold ring-1 ${tone}`}>
+        {row.level !== 'low' && <AlertTriangle size={9} />} {LEVEL_LABEL[row.level]}
+        {row.pass_prob != null && <span className="font-mono font-semibold opacity-80">통과 {Math.round(row.pass_prob * 100)}%</span>}
+      </span>
+      {(row.symptoms ?? []).map((k) => (
+        <span key={k} className="rounded-full bg-bg-soft px-1.5 py-0.5 text-[10px] font-semibold text-ink-mute ring-1 ring-line/15">
+          의심: {symptomLabel(k)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** 0584 검수 보조 — 누르면 그 구간부터 재생 */
+function ListenFirst({ trackId, row }: { trackId: string; row: ReviewAssistRow | undefined }) {
+  const suspects = row?.suspects ?? [];
+  if (suspects.length === 0) return null;
+  const seek = (at: number) => {
+    const el = document.getElementById(`review-audio-${trackId}`) as HTMLAudioElement | null;
+    if (!el) return;
+    el.currentTime = at;
+    void el.play().catch(() => {});
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+      <span className="font-semibold text-ink-mute">먼저 들어 볼 구간</span>
+      {suspects.map((s) => (
+        <button
+          key={s.at}
+          type="button"
+          onClick={() => seek(s.at)}
+          title={s.strong ? '통과된 곡들보다 확실히 낮은 점수가 나온 구간이에요' : '이 곡 안에서 점수가 가장 낮은 구간이에요'}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono font-semibold ring-1 ${
+            s.strong
+              ? 'bg-rose-50 text-rose-800 ring-rose-300/50 dark:bg-rose-500/15 dark:text-rose-200 dark:ring-rose-400/30'
+              : 'bg-bg-soft text-ink ring-line/20'
+          }`}
+        >
+          <Play size={9} /> {formatClock(s.at)}~{formatClock(s.at + 10)}
+        </button>
+      ))}
+      <span className="text-[10px] text-ink-dim">자동 분석 참고용</span>
+    </div>
+  );
+}
+
 function SegmentQcBadges({ row }: { row: SegmentQcRow | undefined }) {
   const signals = segmentSignals(row);
   if (signals.length === 0) return null;
