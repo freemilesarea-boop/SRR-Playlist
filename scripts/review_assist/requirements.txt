@@ -1,0 +1,8 @@
+# 학습 때와 같은 버전으로 고정 (models.joblib 은 scikit-learn 버전이 같아야 읽힌다)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0
+transformers==5.27.1
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.10.0
+joblib==1.6.0

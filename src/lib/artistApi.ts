@@ -1066,12 +1066,15 @@ export async function listPendingReviewTracks(opts?: {
   limit?: number;
   offset?: number;
   artistId?: string | null;
+  /** 'risk' = 반려 위험 높은 곡부터 (0584 검수 보조 채점 기준, 채점 전 곡은 뒤로) */
+  sort?: 'risk' | null;
 }): Promise<PendingReviewTrackRow[]> {
   try {
     const { data, error } = await supabase.rpc('list_pending_review_tracks', {
       p_limit: opts?.limit ?? 50,
       p_offset: opts?.offset ?? 0,
       p_artist_id: opts?.artistId ?? null,
+      p_sort: opts?.sort ?? null,
     });
     if (error) return [];
     return (data ?? []) as PendingReviewTrackRow[];
