@@ -10,12 +10,13 @@
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { payappApiUrl } from '../_shared/payapp.ts'; // v2: https://api.payapp.kr/oapi/v2
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const PAYAPP_USERID = Deno.env.get('PAYAPP_USERID') ?? '';
 const PAYAPP_LINKKEY = Deno.env.get('PAYAPP_LINKKEY') ?? '';
-const PAYAPP_API_URL = Deno.env.get('PAYAPP_API_URL') ?? 'https://api.payapp.kr/oapi/apiLoad.html';
+const PAYAPP_API_URL = payappApiUrl(Deno.env.get('PAYAPP_API_URL'));
 const PAYAPP_REBILL_EXPIRE = Deno.env.get('PAYAPP_REBILL_EXPIRE') ?? '2099-12-31';
 // 결제창에 노출되는 판매자 메모 / 상품 설명. PayApp 의 'memo' 파라미터로 전송됨.
 //   - 운영 secret 미설정이거나 빈 문자열이면 아래 fallback 적용.

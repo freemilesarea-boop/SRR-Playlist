@@ -22,7 +22,7 @@ SRR Playlist MVP 의 PayApp 정기결제(rebill) 통합 운영 가이드. 실제
 supabase secrets set PAYAPP_USERID=swk_pay_userid_value
 supabase secrets set PAYAPP_LINKKEY=secret_linkkey_value
 supabase secrets set PAYAPP_LINKVAL=secret_linkval_value
-supabase secrets set PAYAPP_API_URL=https://api.payapp.kr/oapi/apiLoad.html
+supabase secrets set PAYAPP_API_URL=https://api.payapp.kr/oapi/v2   # 비워도 v2 가 기본값
 supabase secrets set PAYAPP_REBILL_EXPIRE=2099-12-31
 
 # 브랜딩 / 고객센터
@@ -48,7 +48,8 @@ supabase secrets set PUBLIC_APP_URL=https://srr-playlist.vercel.app
 | `PAYAPP_USERID` | PayApp 가맹점 ID | (PayApp 콘솔) |
 | `PAYAPP_LINKKEY` | 결제 요청용 시크릿 | (PayApp 콘솔) |
 | `PAYAPP_LINKVAL` | webhook 검증 토큰 | (PayApp 콘솔, feedbackurl 등록 시 설정) |
-| `PAYAPP_API_URL` | REST endpoint | `https://api.payapp.kr/oapi/apiLoad.html` |
+| `PAYAPP_API_URL` | REST endpoint (선택) | 비우면 `https://api.payapp.kr/oapi/v2`. 옛 `apiLoad.html` 값은 v2 로 바꿔 쓴다 |
+| `PAYAPP_REQUESTKEY` | API 호출 전용 비밀키(결제 KEY) — 해지·취소 서명용, **필수** | 판매자 관리 사이트 "설정 > 연동 정보" |
 | `PAYAPP_REBILL_EXPIRE` | 정기결제 만료일 | `2099-12-31` |
 | `PAYAPP_PAYMENT_MEMO` | 결제창 판매자 메모 (브랜딩) | `SRR Playlist 정기결제` |
 | `SUPPORT_PHONE` | 고객센터 연락처 (판매자 노출) | `02-0000-0000` (⚠️ 개인 휴대폰 금지) |
@@ -346,7 +347,7 @@ order by created_at desc;
 
 ### ⚠️ PayApp REST API 의 한계 — 결제내역 조회 cmd 없음
 
-PayApp REST API (`https://api.payapp.kr/oapi/apiLoad.html`) 는 **결제내역 일괄 조회를
+PayApp REST API (`https://api.payapp.kr/oapi/v2`, 구 `/oapi/apiLoad.html`) 는 **결제내역 일괄 조회를
 지원하지 않습니다**. 공식/오픈소스 PayApp 라이브러리(ssut/payapp 파이썬, chwnam/Box-
 billingPayApp PHP 등) 및 매뉴얼이 일치하게 지원하는 cmd 는 다음 쓰기 계열뿐:
 
@@ -386,11 +387,20 @@ hash        : sha256(userid + requestdate + requestkey)
 ⚠️ **`requestdate` 는 반드시 KST 로 찍어야 한다.** 엣지 런타임은 UTC 로 돌아서
 그대로 포맷하면 9시간이 어긋나 허용 창을 벗어나고 전건 거부된다.
 
-### REST 엔드포인트
+### REST 엔드포인트 (2026-12 v2 전환)
 
-현행 문서 기준 `https://api.payapp.kr/oapi/v2` 다. 우리 코드의 기본값은 구버전
-`/oapi/apiLoad.html` 이며 아직 동작한다(별칭으로 보인다). 전환은 코드 수정 없이
-`PAYAPP_API_URL` 시크릿만 바꾸면 되고, 되돌리기도 같은 방법이다.
+PayApp 개발자센터(https://docs.payapp.kr/dev_center01.html) 개정으로 REST URL 이
+`https://api.payapp.kr/oapi/v2` 로 바뀌었고, 해지·취소 등 관리 API 는 위
+`requestdate + hash` 가 **필수**가 됐다(이전엔 없어도 통과했다).
+
+코드 반영 (`supabase/functions/_shared/payapp.ts`):
+- 모든 PayApp 호출 함수가 `payappApiUrl()` 로 주소를 정한다. 기본 v2, 시크릿에
+  옛 `apiLoad.html` 이 남아 있어도 v2 로 바꿔 쓴다.
+- `cancel-payapp-subscription`(정기결제 해지 `rebillCancel`)은 `payappPost()` 로
+  서명해서 보낸다. `PAYAPP_REQUESTKEY` 가 없으면 서명 없이 보내지 않고 바로 실패
+  처리한다(DB 는 바꾸지 않음 — 자동결제가 계속 도는데 해지된 것처럼 보이는 상황 방지).
+- `payrequest` · `rebillRegist` 는 문서상 서명이 없어 주소만 바뀐다.
+- 서명 규칙 테스트: `scripts/payapp-sign.test.ts`.
 
 → `paymentList` / `payList` / `tradeList` 등의 cmd 는 존재하지 않으며, 호출 시
 `errno=70040 "cmd을 가져오지 못했습니다"` 가 반환되는 것이 **정상 응답**. 따라서 결제
