@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   PAYAPP_API_URL_V2, PayappConfigError, parsePayappResponse, payappApiUrl, payappPost,
-  requestDateKst, signPayappParams,
+  requestDateKst, sha256Hex, signPayappParams, verifyPayappWebhookHash, webhookHashBlocks,
 } from '../supabase/functions/_shared/payapp';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -89,5 +89,59 @@ describe('payappPost', () => {
     const sent = new URLSearchParams(body);
     expect(sent.get('cmd')).toBe('rebillCancel');
     expect(sent.get('hash')).toBe(sha(`shop${sent.get('requestdate')}RK`));
+  });
+});
+
+describe('verifyPayappWebhookHash', () => {
+  const userid = 'seller1';
+  const requestkey = 'rk_secret';
+  const responsedate = '20261228153000';
+
+  it('올바른 hash 는 ok', async () => {
+    const hash = await sha256Hex(`${userid}${responsedate}${requestkey}`);
+    expect(await verifyPayappWebhookHash({ userid, responsedate, hash }, { userid, requestkey })).toBe('ok');
+  });
+
+  it('대문자 hash 도 ok', async () => {
+    const hash = (await sha256Hex(`${userid}${responsedate}${requestkey}`)).toUpperCase();
+    expect(await verifyPayappWebhookHash({ userid, responsedate, hash }, { userid, requestkey })).toBe('ok');
+  });
+
+  it('다른 키로 만든 hash 는 fail', async () => {
+    const hash = await sha256Hex(`${userid}${responsedate}other`);
+    expect(await verifyPayappWebhookHash({ userid, responsedate, hash }, { userid, requestkey })).toBe('fail');
+  });
+
+  it('통보 userid 를 바꿔 만든 hash 는 우리 userid 기준이라 fail', async () => {
+    const hash = await sha256Hex(`attacker${responsedate}${requestkey}`);
+    expect(await verifyPayappWebhookHash({ userid: 'attacker', responsedate, hash }, { userid, requestkey })).toBe('fail');
+  });
+
+  it('hash 또는 responsedate 가 없으면 absent', async () => {
+    expect(await verifyPayappWebhookHash({ userid, responsedate }, { userid, requestkey })).toBe('absent');
+    expect(await verifyPayappWebhookHash({ userid, hash: 'ab' }, { userid, requestkey })).toBe('absent');
+  });
+
+  it('키 미등록이면 no_key', async () => {
+    expect(await verifyPayappWebhookHash({ userid, responsedate, hash: 'ab' }, { userid, requestkey: '' })).toBe('no_key');
+  });
+});
+
+describe('webhookHashBlocks', () => {
+  it('fail 은 항상 거부', () => {
+    expect(webhookHashBlocks('fail', 4)).toBe(true);
+    expect(webhookHashBlocks('fail', 1)).toBe(true);
+  });
+  it('absent 는 결제/취소 상태에서 거부, 요청(1)·입금대기(10)는 통과', () => {
+    expect(webhookHashBlocks('absent', 4)).toBe(true);
+    expect(webhookHashBlocks('absent', 64)).toBe(true);
+    expect(webhookHashBlocks('absent', 9)).toBe(true);
+    expect(webhookHashBlocks('absent', null)).toBe(true);
+    expect(webhookHashBlocks('absent', 1)).toBe(false);
+    expect(webhookHashBlocks('absent', 10)).toBe(false);
+  });
+  it('ok·no_key 는 통과', () => {
+    expect(webhookHashBlocks('ok', 4)).toBe(false);
+    expect(webhookHashBlocks('no_key', 4)).toBe(false);
   });
 });

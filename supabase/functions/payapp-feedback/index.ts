@@ -38,12 +38,15 @@
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { type WebhookHashResult, verifyPayappWebhookHash, webhookHashBlocks } from '../_shared/payapp.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const PAYAPP_USERID = Deno.env.get('PAYAPP_USERID') ?? '';
 const PAYAPP_LINKKEY = Deno.env.get('PAYAPP_LINKKEY') ?? '';
 const PAYAPP_LINKVAL = Deno.env.get('PAYAPP_LINKVAL') ?? '';
+// 통보 hash 검증용 (sha256(userid + responsedate + requestkey)). 미등록이면 hash 검증을 건너뛴다.
+const PAYAPP_REQUESTKEY = Deno.env.get('PAYAPP_REQUESTKEY') ?? '';
 
 const sb = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
 
@@ -203,6 +206,9 @@ interface Verification {
   linkval_ok: boolean;
   /** linkkey 가 payload 에 있을 때만 검증. 없으면 'absent'. */
   linkkey_ok: 'ok' | 'fail' | 'absent';
+  /** 통보 hash 검증 결과. 'fail', 또는 결제/취소 통보에서 'absent' 면 거부. */
+  hash: WebhookHashResult;
+  hash_blocks: boolean;
   price_ok: boolean;
   price_observed: number | null;
   price_expected: number | null;
@@ -212,6 +218,8 @@ interface Verification {
 function verifyHeaders(
   p: Record<string, string>,
   expectedAmount: number | null,
+  hash: WebhookHashResult,
+  payState: number | null,
 ): Verification {
   const userid = p.userid ?? '';
   const linkval = p.linkval ?? '';
@@ -233,12 +241,15 @@ function verifyHeaders(
   if (!userid_ok) reasons.push(`userid_mismatch (got=${userid})`);
   if (!linkval_ok) reasons.push('linkval_mismatch');
   if (linkkey_ok === 'fail') reasons.push('linkkey_mismatch');
+  const hash_blocks = webhookHashBlocks(hash, payState);
+  if (hash === 'fail') reasons.push('hash_mismatch');
+  else if (hash_blocks) reasons.push('hash_absent');
   if (expectedAmount == null) reasons.push('expected_amount_unknown');
   else if (!price_ok) reasons.push(`price_mismatch (got=${priceNum}, expect=${expectedAmount})`);
 
-  // ok = userid/linkval/price 통과 + (linkkey 가 'fail' 이 아닐 것)
-  const ok = userid_ok && linkval_ok && price_ok && linkkey_ok !== 'fail';
-  return { ok, userid_ok, linkval_ok, linkkey_ok, price_ok, price_observed: priceNum, price_expected: expectedAmount, reasons };
+  // ok = userid/linkval/price 통과 + (linkkey 가 'fail' 이 아닐 것) + hash 통과
+  const ok = userid_ok && linkval_ok && price_ok && linkkey_ok !== 'fail' && !hash_blocks;
+  return { ok, userid_ok, linkval_ok, linkkey_ok, hash, hash_blocks, price_ok, price_observed: priceNum, price_expected: expectedAmount, reasons };
 }
 
 function isoNow(): string {
@@ -317,7 +328,8 @@ serve(async (req) => {
     order = (data as typeof order) ?? null;
   }
 
-  const verification = verifyHeaders(payload, order?.amount ?? null);
+  const hashResult = await verifyPayappWebhookHash(payload, { userid: PAYAPP_USERID, requestkey: PAYAPP_REQUESTKEY });
+  const verification = verifyHeaders(payload, order?.amount ?? null, hashResult, payState);
 
   // --- webhook 이벤트 멱등 INSERT ---
   const { data: insertedEvent, error: insertErr } = await sb
@@ -371,7 +383,7 @@ serve(async (req) => {
   // --- 검증 실패 처리 ---
   //   order 있고 검증 실패 → price 위변조 의심 → 저장만 하고 종료
   //   order 없고 paid + mul_no → 부분 검증(userid+linkval) 통과시 진행
-  const partialVerifyOk = verification.userid_ok && verification.linkval_ok && verification.linkkey_ok !== 'fail';
+  const partialVerifyOk = verification.userid_ok && verification.linkval_ok && verification.linkkey_ok !== 'fail' && !verification.hash_blocks;
   const isPaidState = payState != null && PAYAPP_PAID_STATES.has(payState);
   const isRefundState = payState != null && PAYAPP_REFUND_STATES.has(payState);
   const isCancelState = payState != null && PAYAPP_CANCEL_STATES.has(payState);

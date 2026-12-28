@@ -107,3 +107,51 @@ export async function payappPost(
   });
   return parsePayappResponse(await resp.text());
 }
+
+// ── 웹훅(feedbackurl) 위변조 검증 ─────────────────────────────────────────────
+//
+// PayApp 은 결제/취소 통보에 responsedate + hash 를 싣는다.
+//   hash = sha256(userid + responsedate + requestkey)
+// 운영 데이터상 2026-10-20 이후 결제 통보는 전부 hash 를 갖고 있다.
+// linkval 은 통보 본문에 평문으로 실려 오기 때문에 한 번 새면 위조 통보를 막지 못한다.
+// hash 는 통보에 실리지 않는 requestkey 로 만들어지므로 이것이 실질적인 서명이다.
+
+export type WebhookHashResult = 'ok' | 'fail' | 'absent' | 'no_key';
+
+/** 결제요청(1)·입금대기(10) 통보에는 문서상 hash 가 없다. */
+const HASHLESS_PAY_STATES: ReadonlySet<number> = new Set([1, 10]);
+
+function timingSafeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/**
+ * 통보의 hash 를 검증한다. userid 는 통보값이 아니라 우리 가맹점 아이디(설정값)로 계산한다
+ * (PayApp 예제 코드와 동일) — 다른 가맹점 통보를 우리 것으로 받아들이지 않게.
+ */
+export async function verifyPayappWebhookHash(
+  payload: Record<string, string>,
+  opts: { userid: string; requestkey: string },
+): Promise<WebhookHashResult> {
+  if (!opts.requestkey) return 'no_key';
+  const hash = String(payload.hash ?? '').trim().toLowerCase();
+  const responsedate = String(payload.responsedate ?? '').trim();
+  if (!hash || !responsedate) return 'absent';
+  const expected = await sha256Hex(`${opts.userid}${responsedate}${opts.requestkey}`);
+  return timingSafeEqualHex(hash, expected) ? 'ok' : 'fail';
+}
+
+/**
+ * 이 결과로 통보를 거부해야 하는가.
+ *   fail   → 거부 (위조 또는 키 불일치)
+ *   absent → 결제요청(1)·입금대기(10) 외에는 거부. 결제/취소 통보엔 반드시 hash 가 있다.
+ *   no_key → 거부하지 않는다 (키 미등록 시 기존 linkval 검증으로 동작, 로그로 드러남)
+ */
+export function webhookHashBlocks(result: WebhookHashResult, payState: number | null): boolean {
+  if (result === 'fail') return true;
+  if (result === 'absent') return !(payState != null && HASHLESS_PAY_STATES.has(payState));
+  return false;
+}

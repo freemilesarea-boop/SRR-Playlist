@@ -98,12 +98,21 @@ VITE_SUPABASE_ANON_KEY=anon-key
 
 ## payapp-feedback 검증 로직 (2차 보강)
 
-웹훅이 호출되면 **4중 검증** 후에만 권한 부여:
+웹훅이 호출되면 **5중 검증** 후에만 권한 부여:
 
 1. `userid === PAYAPP_USERID` (가맹점 일치)
 2. `linkval === PAYAPP_LINKVAL` (콜백 토큰 일치)
 3. `linkkey === PAYAPP_LINKKEY` (payload 에 포함될 때만 검증, 없으면 통과)
 4. `price === payment_orders.amount` (가격 위변조 차단)
+5. `hash === sha256(PAYAPP_USERID + responsedate + PAYAPP_REQUESTKEY)` (통보 위변조 차단, 2026-12 추가)
+   - 불일치(`hash_mismatch`) → 거부.
+   - hash 없음(`hash_absent`) → 결제요청(1)·입금대기(10) 통보 외에는 거부. 운영 데이터상 2026-10-20 이후
+     결제 통보는 전부 hash 를 갖고 있다.
+   - `PAYAPP_REQUESTKEY` 미등록 → hash 검증을 건너뛰고 1~4 만으로 동작(`_verification.hash = 'no_key'`).
+   - 같은 검증을 `enterprise-payment-feedback`, `payapp-arrears-feedback` 에도 적용.
+     `payapp-rebill-fail`(실패 기록 전용)은 거부하지 않고 hash 불일치 시 `verified=false` 로만 남긴다.
+   - linkval 은 통보 본문에 평문으로 실려 오므로 한 번 새면 위조를 못 막는다. hash 는 통보에 실리지 않는
+     requestkey 로 만들어지므로 이것이 실질적인 서명이다. 구현: `_shared/payapp.ts` `verifyPayappWebhookHash`.
 
 **하나라도 실패하면 권한 부여 X**. 단 PayApp 재시도 폭주 방지를 위해 응답은 항상 HTTP 200 + `SUCCESS`. 실패 사유는 `payapp_webhook_events.raw_payload._verification.reasons` 에 기록.
 
