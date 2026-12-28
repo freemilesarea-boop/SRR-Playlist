@@ -76,7 +76,7 @@ serve(async (req) => {
     return ok();
   }
   if (!verified) {
-    console.warn('[ent-feedback] verification failed', { useridOk, linkvalOk, linkkeyOk, amountOk, orderNo, rebillNo });
+    console.warn('[ent-feedback] verification failed', { useridOk, linkvalOk, linkkeyOk, hash: hashResult, amountOk, orderNo, rebillNo });
     return ok();
   }
 
