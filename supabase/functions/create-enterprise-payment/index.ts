@@ -9,13 +9,14 @@
 // deno-lint-ignore-file no-explicit-any
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { payappApiUrl } from '../_shared/payapp.ts'; // v2: https://api.payapp.kr/oapi/v2
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const PAYAPP_USERID = Deno.env.get('PAYAPP_USERID') ?? '';
 const PAYAPP_LINKKEY = Deno.env.get('PAYAPP_LINKKEY') ?? '';
-const PAYAPP_API_URL = Deno.env.get('PAYAPP_API_URL') ?? 'https://api.payapp.kr/oapi/apiLoad.html';
+const PAYAPP_API_URL = payappApiUrl(Deno.env.get('PAYAPP_API_URL'));
 const PAYAPP_REBILL_EXPIRE = Deno.env.get('PAYAPP_REBILL_EXPIRE') ?? '2099-12-31';
 const PAYAPP_PAYMENT_MEMO_RAW = Deno.env.get('PAYAPP_PAYMENT_MEMO') ?? '';
 const PAYAPP_PAYMENT_MEMO = PAYAPP_PAYMENT_MEMO_RAW.trim().length > 0 ? PAYAPP_PAYMENT_MEMO_RAW.trim() : '듣다 엔터프라이즈 정기결제';

@@ -22,7 +22,7 @@ SRR Playlist MVP 의 PayApp 정기결제(rebill) 통합 운영 가이드. 실제
 supabase secrets set PAYAPP_USERID=swk_pay_userid_value
 supabase secrets set PAYAPP_LINKKEY=secret_linkkey_value
 supabase secrets set PAYAPP_LINKVAL=secret_linkval_value
-supabase secrets set PAYAPP_API_URL=https://api.payapp.kr/oapi/apiLoad.html
+supabase secrets set PAYAPP_API_URL=https://api.payapp.kr/oapi/v2   # 비워도 v2 가 기본값
 supabase secrets set PAYAPP_REBILL_EXPIRE=2099-12-31
 
 # 브랜딩 / 고객센터
@@ -48,7 +48,8 @@ supabase secrets set PUBLIC_APP_URL=https://srr-playlist.vercel.app
 | `PAYAPP_USERID` | PayApp 가맹점 ID | (PayApp 콘솔) |
 | `PAYAPP_LINKKEY` | 결제 요청용 시크릿 | (PayApp 콘솔) |
 | `PAYAPP_LINKVAL` | webhook 검증 토큰 | (PayApp 콘솔, feedbackurl 등록 시 설정) |
-| `PAYAPP_API_URL` | REST endpoint | `https://api.payapp.kr/oapi/apiLoad.html` |
+| `PAYAPP_API_URL` | REST endpoint (선택) | 비우면 `https://api.payapp.kr/oapi/v2`. 옛 `apiLoad.html` 값은 v2 로 바꿔 쓴다 |
+| `PAYAPP_REQUESTKEY` | API 호출 전용 비밀키(결제 KEY) — 해지·취소 서명용, **필수** | 판매자 관리 사이트 "설정 > 연동 정보" |
 | `PAYAPP_REBILL_EXPIRE` | 정기결제 만료일 | `2099-12-31` |
 | `PAYAPP_PAYMENT_MEMO` | 결제창 판매자 메모 (브랜딩) | `SRR Playlist 정기결제` |
 | `SUPPORT_PHONE` | 고객센터 연락처 (판매자 노출) | `02-0000-0000` (⚠️ 개인 휴대폰 금지) |
@@ -97,12 +98,21 @@ VITE_SUPABASE_ANON_KEY=anon-key
 
 ## payapp-feedback 검증 로직 (2차 보강)
 
-웹훅이 호출되면 **4중 검증** 후에만 권한 부여:
+웹훅이 호출되면 **5중 검증** 후에만 권한 부여:
 
 1. `userid === PAYAPP_USERID` (가맹점 일치)
 2. `linkval === PAYAPP_LINKVAL` (콜백 토큰 일치)
 3. `linkkey === PAYAPP_LINKKEY` (payload 에 포함될 때만 검증, 없으면 통과)
 4. `price === payment_orders.amount` (가격 위변조 차단)
+5. `hash === sha256(PAYAPP_USERID + responsedate + PAYAPP_REQUESTKEY)` (통보 위변조 차단, 2026-12 추가)
+   - 불일치(`hash_mismatch`) → 거부.
+   - hash 없음(`hash_absent`) → 결제요청(1)·입금대기(10) 통보 외에는 거부. 운영 데이터상 2026-10-20 이후
+     결제 통보는 전부 hash 를 갖고 있다.
+   - `PAYAPP_REQUESTKEY` 미등록 → hash 검증을 건너뛰고 1~4 만으로 동작(`_verification.hash = 'no_key'`).
+   - 같은 검증을 `enterprise-payment-feedback`, `payapp-arrears-feedback` 에도 적용.
+     `payapp-rebill-fail`(실패 기록 전용)은 거부하지 않고 hash 불일치 시 `verified=false` 로만 남긴다.
+   - linkval 은 통보 본문에 평문으로 실려 오므로 한 번 새면 위조를 못 막는다. hash 는 통보에 실리지 않는
+     requestkey 로 만들어지므로 이것이 실질적인 서명이다. 구현: `_shared/payapp.ts` `verifyPayappWebhookHash`.
 
 **하나라도 실패하면 권한 부여 X**. 단 PayApp 재시도 폭주 방지를 위해 응답은 항상 HTTP 200 + `SUCCESS`. 실패 사유는 `payapp_webhook_events.raw_payload._verification.reasons` 에 기록.
 
@@ -346,7 +356,7 @@ order by created_at desc;
 
 ### ⚠️ PayApp REST API 의 한계 — 결제내역 조회 cmd 없음
 
-PayApp REST API (`https://api.payapp.kr/oapi/apiLoad.html`) 는 **결제내역 일괄 조회를
+PayApp REST API (`https://api.payapp.kr/oapi/v2`, 구 `/oapi/apiLoad.html`) 는 **결제내역 일괄 조회를
 지원하지 않습니다**. 공식/오픈소스 PayApp 라이브러리(ssut/payapp 파이썬, chwnam/Box-
 billingPayApp PHP 등) 및 매뉴얼이 일치하게 지원하는 cmd 는 다음 쓰기 계열뿐:
 
@@ -386,11 +396,20 @@ hash        : sha256(userid + requestdate + requestkey)
 ⚠️ **`requestdate` 는 반드시 KST 로 찍어야 한다.** 엣지 런타임은 UTC 로 돌아서
 그대로 포맷하면 9시간이 어긋나 허용 창을 벗어나고 전건 거부된다.
 
-### REST 엔드포인트
+### REST 엔드포인트 (2026-12 v2 전환)
 
-현행 문서 기준 `https://api.payapp.kr/oapi/v2` 다. 우리 코드의 기본값은 구버전
-`/oapi/apiLoad.html` 이며 아직 동작한다(별칭으로 보인다). 전환은 코드 수정 없이
-`PAYAPP_API_URL` 시크릿만 바꾸면 되고, 되돌리기도 같은 방법이다.
+PayApp 개발자센터(https://docs.payapp.kr/dev_center01.html) 개정으로 REST URL 이
+`https://api.payapp.kr/oapi/v2` 로 바뀌었고, 해지·취소 등 관리 API 는 위
+`requestdate + hash` 가 **필수**가 됐다(이전엔 없어도 통과했다).
+
+코드 반영 (`supabase/functions/_shared/payapp.ts`):
+- 모든 PayApp 호출 함수가 `payappApiUrl()` 로 주소를 정한다. 기본 v2, 시크릿에
+  옛 `apiLoad.html` 이 남아 있어도 v2 로 바꿔 쓴다.
+- `cancel-payapp-subscription`(정기결제 해지 `rebillCancel`)은 `payappPost()` 로
+  서명해서 보낸다. `PAYAPP_REQUESTKEY` 가 없으면 서명 없이 보내지 않고 바로 실패
+  처리한다(DB 는 바꾸지 않음 — 자동결제가 계속 도는데 해지된 것처럼 보이는 상황 방지).
+- `payrequest` · `rebillRegist` 는 문서상 서명이 없어 주소만 바뀐다.
+- 서명 규칙 테스트: `scripts/payapp-sign.test.ts`.
 
 → `paymentList` / `payList` / `tradeList` 등의 cmd 는 존재하지 않으며, 호출 시
 `errno=70040 "cmd을 가져오지 못했습니다"` 가 반환되는 것이 **정상 응답**. 따라서 결제
@@ -623,4 +642,27 @@ src/lib/subscriptionApi.ts                            -- 프론트 wrapper
 src/pages/SubscriptionPage.tsx                        -- 가격/결제 페이지
 src/pages/PaymentSuccessPage.tsx                      -- 성공 페이지 (polling)
 src/pages/PaymentFailPage.tsx                         -- 실패 페이지
+```
+
+## 결제 카드 변경 (0585, 2026-12-29)
+
+PayApp 정기결제에는 카드만 바꾸는 API 가 없다. 새 카드로 `rebillRegist` 를 다시 하고(등록 즉시 1회 결제)
+옛 정기결제를 `rebillCancel` 해야 한다. 이용 기간은 결제 시점부터 1개월이라, 남은 날이 사라지지 않도록
+**다음 결제일 3일 전부터(또는 결제일이 지난 뒤)** 에만 허용한다.
+
+흐름
+1. 구독 화면 "결제 카드 변경" → `create-payapp-subscription` (`card_change: true`)
+   - 새 구독 row 를 만들지 않고 지금 active 구독에 주문을 붙인다(금액·요금제는 지금 구독 그대로, 프로모션 없음).
+   - `subscription_card_changes` 에 `order_no`, `old_rebill_no`, `new_rebill_no` 기록.
+2. 새 카드 첫 결제가 반영돼 주문이 `paid` 가 되면 트리거 `trg_card_change_on_order_paid` 가
+   카드 변경을 `paid` 로, `subscriptions.payapp_rebill_no` 를 새 rebill 로 바꾼다.
+3. `payapp-feedback` 가 같은 통보 요청 안에서 옛 rebill 을 서명된 `rebillCancel` 로 해지 → `done`.
+   실패하면 `cancel_failed` 로 남고 다음 통보 / `finalize-card-change`(회원이 돌아왔을 때) 에서 최대 10회 재시도.
+4. 옛 rebill 의 해지 통보는 `_internal_apply_payapp_subscription_cancel_event` 가 무시한다
+   (이용 중 구독이 '해지 예약' 으로 바뀌지 않게).
+
+확인 쿼리
+```sql
+select status, count(*) from subscription_card_changes group by 1;
+select * from subscription_card_changes where status = 'cancel_failed';  -- 옛 카드 이중결제 위험
 ```

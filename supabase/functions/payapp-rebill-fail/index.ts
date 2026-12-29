@@ -19,12 +19,15 @@
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { verifyPayappWebhookHash } from '../_shared/payapp.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const PAYAPP_USERID = Deno.env.get('PAYAPP_USERID') ?? '';
 const PAYAPP_LINKKEY = Deno.env.get('PAYAPP_LINKKEY') ?? '';
 const PAYAPP_LINKVAL = Deno.env.get('PAYAPP_LINKVAL') ?? '';
+// 통보 hash 검증용 (sha256(userid + responsedate + requestkey)). 미등록이면 hash 검증을 건너뛴다.
+const PAYAPP_REQUESTKEY = Deno.env.get('PAYAPP_REQUESTKEY') ?? '';
 
 const sb = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
 
@@ -88,7 +91,10 @@ serve(async (req: Request): Promise<Response> => {
   const userid = pick(payload, ['userid']);
   const linkval = pick(payload, ['linkval']);
   const linkkey = pick(payload, ['linkkey']);
+  // 실패 통보(pay_state=99)에 hash 가 오는지는 아직 실측 전이라 'absent' 는 문제 삼지 않는다. 'fail' 만 미검증 처리.
+  const hashResult = await verifyPayappWebhookHash(payload, { userid: PAYAPP_USERID, requestkey: PAYAPP_REQUESTKEY });
   const verified =
+    hashResult !== 'fail' &&
     !!PAYAPP_USERID && userid === PAYAPP_USERID &&
     (!PAYAPP_LINKVAL || !linkval || linkval === PAYAPP_LINKVAL) &&
     (!PAYAPP_LINKKEY || !linkkey || linkkey === PAYAPP_LINKKEY);
@@ -122,7 +128,7 @@ serve(async (req: Request): Promise<Response> => {
     verified,
     subscription_id: subscriptionId,
     user_id: userId,
-    raw_payload: payload,
+    raw_payload: { ...payload, _hash: hashResult },
   };
 
   // event_key UNIQUE 충돌(= 재통보)은 정상 동작이므로 무시한다.

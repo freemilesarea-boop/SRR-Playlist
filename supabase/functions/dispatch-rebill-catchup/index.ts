@@ -19,6 +19,8 @@
 //
 // 개인정보: 응답/로그에 이메일·전화·rebill_no 를 싣지 않는다(구독 id 앞 8자만).
 
+import { payappApiUrl } from '../_shared/payapp.ts'; // v2: https://api.payapp.kr/oapi/v2
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-secret',
@@ -52,7 +54,7 @@ function readEnv() {
     REBILL_ENABLED: Deno.env.get('BILLING_REBILL_ENABLED') ?? '',
     PAYAPP_USERID: Deno.env.get('PAYAPP_USERID') ?? '',
     PAYAPP_LINKKEY: Deno.env.get('PAYAPP_LINKKEY') ?? '',
-    PAYAPP_API_URL: Deno.env.get('PAYAPP_API_URL') ?? 'https://api.payapp.kr/oapi/apiLoad.html',
+    PAYAPP_API_URL: payappApiUrl(Deno.env.get('PAYAPP_API_URL')),
     PAYAPP_FEEDBACK_BASE_URL: Deno.env.get('PAYAPP_FEEDBACK_BASE_URL') || Deno.env.get('SUPABASE_URL') || '',
   };
 }
