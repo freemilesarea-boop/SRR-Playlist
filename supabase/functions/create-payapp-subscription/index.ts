@@ -5,12 +5,16 @@
 // - plan 가격은 DB seed 만 신뢰
 // - subscriptions(pending) + payment_orders(requested) 생성
 // - PayApp REST 호출 후 payurl 반환
+// - card_change=true (0585 결제 카드 변경): 새 구독 row 없이 지금 active 구독에 주문을 붙이고
+//   subscription_card_changes 에 기록. 다음 결제일 3일 전부터만 허용. 옛 rebill 해지는
+//   첫 결제 반영 후 _shared/cardChange.ts 가 한다.
 //
 // deno-lint-ignore-file no-explicit-any
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { payappApiUrl } from '../_shared/payapp.ts'; // v2: https://api.payapp.kr/oapi/v2
+import { cardChangeAllowed } from '../_shared/cardChange.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -101,33 +105,67 @@ serve(async (req) => {
   let body: {
     plan_type?: string; recvphone?: string; promotion_code?: string;
     ga_client_id?: string | null; ga_session_id?: string | null;
+    card_change?: boolean;
   } = {};
   try {
     body = await req.json();
   } catch {
     return json({ error: 'invalid body' }, 400);
   }
-  const planType = body.plan_type;
+  const cardChange = body.card_change === true;
+  let planType = body.plan_type;
   const recvphone = (body.recvphone ?? '').replace(/\D/g, '');
-  const promotionCode = (body.promotion_code ?? '').trim();
+  // 카드 변경은 프로모션 없이 지금 구독 금액 그대로 결제한다.
+  const promotionCode = cardChange ? '' : (body.promotion_code ?? '').trim();
   // 0580 — GA4 Measurement Protocol 용 client/session id. 형식이 맞을 때만 저장(아니면 null).
   const gaClientId = typeof body.ga_client_id === 'string' && /^\d{1,12}\.\d{1,12}$/.test(body.ga_client_id)
     ? body.ga_client_id : null;
   const gaSessionId = typeof body.ga_session_id === 'string' && /^\d{1,12}$/.test(body.ga_session_id)
     ? body.ga_session_id : null;
-  // X6.22 — 아티스트 플랜 분기 (artist_general 6,900 / artist_student 4,900)
-  const ALLOWED_PLANS = ['individual', 'business', 'artist_general', 'artist_student'] as const;
-  if (!ALLOWED_PLANS.includes(planType as (typeof ALLOWED_PLANS)[number])) {
-    return json({ error: 'invalid plan_type' }, 400);
-  }
   if (recvphone.length < 9) return json({ error: 'invalid phone' }, 400);
 
   // service role 으로 DB 작업
   const sb = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
 
+  // 0585 결제 카드 변경 — 이용 중인 구독과 같은 요금제·금액으로 새 카드 정기결제를 등록한다.
+  let cardChangeSub: {
+    id: string; plan_type: string; price: number | null;
+    current_period_end: string | null; payapp_rebill_no: string | null;
+  } | null = null;
+  if (cardChange) {
+    const { data: sub } = await sb
+      .from('subscriptions')
+      .select('id, plan_type, price, current_period_end, payapp_rebill_no, cancel_requested_at')
+      .eq('user_id', user.id)
+      .eq('status', 'active')
+      .is('cancel_requested_at', null)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!sub) {
+      return json({ error: '카드를 바꿀 이용 중인 구독이 없어요.', reason: 'no_active_subscription' }, 400);
+    }
+    const win = cardChangeAllowed(sub.current_period_end);
+    if (!win.allowed) {
+      return json({
+        error: '결제 카드는 다음 결제일 3일 전부터 바꿀 수 있어요.',
+        reason: 'card_change_too_early',
+        available_from: win.availableFrom,
+      }, 400);
+    }
+    cardChangeSub = sub;
+    planType = sub.plan_type;
+  }
+
+  // X6.22 — 아티스트 플랜 분기 (artist_general 6,900 / artist_student 4,900)
+  const ALLOWED_PLANS = ['individual', 'business', 'artist_general', 'artist_student'] as const;
+  if (!ALLOWED_PLANS.includes(planType as (typeof ALLOWED_PLANS)[number])) {
+    return json({ error: 'invalid plan_type' }, 400);
+  }
+
   // 사업자 계정은 사업자 요금제만 — 2026-12-14 사업자 계정이 일반(4,900원)으로 결제한 사례.
   // 화면에서 카드를 감춰도 요청을 직접 보내면 통과하므로 서버에서 막는다.
-  if (planType === 'individual') {
+  if (planType === 'individual' && !cardChange) {
     const { data: acct } = await sb
       .from('users')
       .select('account_type')
@@ -147,13 +185,18 @@ serve(async (req) => {
     .select('plan_type, name, price, is_active')
     .eq('plan_type', planType)
     .maybeSingle();
-  if (planErr || !plan || !plan.is_active) {
+  // 카드 변경은 지금 내고 있는 요금제가 판매 중단돼도 그대로 이어간다.
+  if (planErr || !plan || (!plan.is_active && !cardChange)) {
     return json({ error: 'plan not found' }, 404);
   }
 
   // 프로모션 코드 — 서버에서 재검증 + 최종가격 재계산 (프론트 가격 신뢰 X)
   const originalAmount: number = plan.price;
-  let chargeAmount: number = plan.price;
+  // 카드 변경: 지금 구독 금액(할인 포함)을 그대로 쓴다. 서버 DB 값이므로 신뢰 가능.
+  let chargeAmount: number =
+    cardChangeSub && typeof cardChangeSub.price === 'number' && cardChangeSub.price > 0
+      ? cardChangeSub.price
+      : plan.price;
   let promoId: string | null = null;
   let promoDiscount = 0;
   let redemptionId: string | null = null;
@@ -197,17 +240,22 @@ serve(async (req) => {
   // 재결제는 항상 새 pending row 로 진행되고, 결제 성공 webhook 이 그 row 를 활성화하며
   // 이전 정지 구독을 대체 처리한다(migration 0495). 정지 상태여도 재결제는 막지 않는다.
   // 재시도로 pending 이 여러 건 쌓여 있어도 실패하지 않도록 최신 1건만 집는다.
-  const { data: existing } = await sb
-    .from('subscriptions')
-    .select('id, status')
-    .eq('user_id', user.id)
-    .in('status', ['pending', 'payment_waiting'])
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const { data: existing } = cardChangeSub
+    ? { data: null }
+    : await sb
+      .from('subscriptions')
+      .select('id, status')
+      .eq('user_id', user.id)
+      .in('status', ['pending', 'payment_waiting'])
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
   let subscriptionId: string;
-  if (existing) {
+  if (cardChangeSub) {
+    // 새 구독 row 를 만들지 않는다 — 결제 반영 로직이 active 구독을 집어 기간을 갱신한다.
+    subscriptionId = cardChangeSub.id;
+  } else if (existing) {
     subscriptionId = existing.id;
     await sb
       .from('subscriptions')
@@ -251,6 +299,19 @@ serve(async (req) => {
     ga_client_id: gaClientId,
     ga_session_id: gaSessionId,
   }).select('id').single();
+
+  if (cardChangeSub) {
+    const { error: ccErr } = await sb.from('subscription_card_changes').insert({
+      user_id: user.id,
+      subscription_id: cardChangeSub.id,
+      order_no: orderNo,
+      old_rebill_no: cardChangeSub.payapp_rebill_no,
+    });
+    if (ccErr) {
+      await sb.from('payment_orders').update({ status: 'failed' }).eq('order_no', orderNo);
+      return json({ error: 'card change create failed' }, 500);
+    }
+  }
 
   // 선착순 예약 단계에서 이미 사용기록(redemption) 생성됨 → order/subscription id 만 연결
   if (redemptionId) {
@@ -324,6 +385,7 @@ serve(async (req) => {
       .eq('order_no', orderNo);
     // PayApp 호출 실패 → 예약한 선착순 슬롯 반환
     if (redemptionId) await sb.from('promotion_code_redemptions').delete().eq('id', redemptionId);
+    if (cardChangeSub) await sb.from('subscription_card_changes').delete().eq('order_no', orderNo);
     return json({ error: 'payapp request failed' }, 502);
   }
 
@@ -338,10 +400,19 @@ serve(async (req) => {
         raw_response: payappResp,
       })
       .eq('order_no', orderNo);
-    await sb
-      .from('subscriptions')
-      .update({ payapp_rebill_no: payappResp.rebill_no ?? null })
-      .eq('id', subscriptionId);
+    if (cardChangeSub) {
+      // 구독의 rebill 번호는 첫 결제가 반영될 때 바꾼다(0585 트리거). 지금 바꾸면
+      // 회원이 결제를 그만둘 경우 옛 정기결제를 해지할 수 없게 된다.
+      await sb
+        .from('subscription_card_changes')
+        .update({ new_rebill_no: payappResp.rebill_no ?? null })
+        .eq('order_no', orderNo);
+    } else {
+      await sb
+        .from('subscriptions')
+        .update({ payapp_rebill_no: payappResp.rebill_no ?? null })
+        .eq('id', subscriptionId);
+    }
 
     return json({ ok: true, payurl: payappResp.payurl, order_no: orderNo });
   }
@@ -357,6 +428,7 @@ serve(async (req) => {
     .eq('order_no', orderNo);
   // 결제 등록 실패 → 예약한 선착순 슬롯 반환
   if (redemptionId) await sb.from('promotion_code_redemptions').delete().eq('id', redemptionId);
+  if (cardChangeSub) await sb.from('subscription_card_changes').delete().eq('order_no', orderNo);
   return json(
     {
       ok: false,

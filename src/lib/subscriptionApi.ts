@@ -60,6 +60,8 @@ export async function createPayappSubscription(payload: {
   plan_type: 'individual' | 'business' | 'artist_general' | 'artist_student';
   recvphone: string;
   promotion_code?: string | null;
+  /** 0585 결제 카드 변경 — 서버가 지금 구독의 요금제·금액을 쓴다(plan_type 무시). */
+  card_change?: boolean;
 }): Promise<{ ok: boolean; payurl?: string; order_no?: string; error?: string; reason?: string }> {
   // 0580 — GA client/session id 를 주문에 붙여 두면, 서버가 결제 승인을 확인한 뒤 보내는
   // GA4 purchase 가 같은 GA 사용자·세션에 이어진다. 개인정보 아님(GA 쿠키 난수).
@@ -122,6 +124,23 @@ export async function cancelPayappSubscription(
   return r.ok
     ? { ok: true, current_period_end: r.current_period_end, message: r.message }
     : { ok: false, error: r.error };
+}
+
+/**
+ * 0585 결제 카드 변경 — 결제창에서 돌아온 뒤 호출. 새 카드 첫 결제가 반영됐으면 서버가
+ * 옛 카드 자동결제를 해지한다(주 경로는 결제 통보 웹훅, 이건 재시도용).
+ */
+export async function finalizeCardChange(): Promise<{
+  status: 'requested' | 'paid' | 'done' | 'cancel_failed';
+  created_at: string;
+} | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke('finalize-card-change', { body: {} });
+    if (error) return null;
+    return ((data ?? {}) as { latest?: { status: 'requested' | 'paid' | 'done' | 'cancel_failed'; created_at: string } | null }).latest ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** 회원 탈퇴 — 활성 구독 있으면 server 에서 reject */

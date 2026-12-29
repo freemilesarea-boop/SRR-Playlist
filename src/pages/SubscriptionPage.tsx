@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, X, ArrowLeft, Mail, Clock, Sparkles, Store, Music, AlertTriangle } from 'lucide-react';
+import { Check, X, ArrowLeft, Mail, Clock, Sparkles, Store, Music, AlertTriangle, CreditCard } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { openExternalUrl } from '@/lib/externalNav';
 import { canShowPurchaseUi } from '@/lib/purchaseGate';
@@ -10,13 +10,18 @@ import {
   createPayappSubscription,
   cancelPayappSubscription,
   expireMyScheduledCancellation,
+  finalizeCardChange,
   type SubscriptionSnapshot,
 } from '@/lib/subscriptionApi';
+import { cardChangeWindow, fmtKoreanDate, CARD_CHANGE_WINDOW_DAYS } from '@/lib/cardChange';
 import { toast } from '@/store/toastStore';
 import { validatePromotionCode, type PromotionValidation } from '@/lib/adminApi';
 import { isPausedSubscription, resumeNotice, resumeCheckoutTarget } from '@/lib/subscriptionResume';
 import type { SubscriptionType } from '@/types/db';
 import Alert from '@/components/Alert';
+
+/** 결제창으로 카드 변경을 시작했다는 표시 — 돌아왔을 때 마무리(옛 자동결제 해지)를 확인한다. */
+const CARD_CHANGE_FLAG = 'deudda_card_change_started';
 
 function fmtPeriodEnd(s: string | null | undefined): string {
   if (!s) return '결제 기간 종료일';
@@ -155,6 +160,8 @@ export default function SubscriptionPage() {
   const [activeSub, setActiveSub] = useState<SubscriptionSnapshot | null>(null);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [canceling, setCanceling] = useState(false);
+  const [cardChangeOpen, setCardChangeOpen] = useState(false);
+  const [cardChangeBusy, setCardChangeBusy] = useState(false);
 
   // 표시 기준: fresh tier 가 있으면 그것, 없으면 profile.membership_tier, 그것도 없으면 free.
   // membership_tier 는 webhook(state=64/refund 등) 가 직접 set 하는 단일 진실 원천.
@@ -255,13 +262,58 @@ export default function SubscriptionPage() {
         .eq('user_id', user.id)
         .in('status', ['active', 'cancel_scheduled', 'payment_waiting', 'pending'])
         .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      setActiveSub((subData as SubscriptionSnapshot | null) ?? null);
+        .limit(5);
+      // 결제창을 열었다 닫으면 pending row 가 새로 생긴다 — 그래도 이용 중인 구독을 보여준다.
+      const rows = (subData as SubscriptionSnapshot[] | null) ?? [];
+      const rank = (s: SubscriptionSnapshot['status']) =>
+        s === 'active' ? 0 : s === 'cancel_scheduled' ? 1 : s === 'payment_waiting' ? 2 : 3;
+      const picked = [...rows].sort((a, b) => rank(a.status) - rank(b.status))[0] ?? null;
+      setActiveSub(picked);
     } catch {
       setActiveSub(null);
     }
     void refreshProfile();
+  }
+
+  async function startCardChange(phone: string) {
+    if (!activeSub || !canShowPurchaseUi()) return;
+    setCardChangeBusy(true);
+    try {
+      const res = await createPayappSubscription({
+        plan_type: activeSub.plan_type,
+        recvphone: phone,
+        card_change: true,
+      });
+      if (res.ok && res.payurl) {
+        try { sessionStorage.setItem(CARD_CHANGE_FLAG, String(Date.now())); } catch { /* noop */ }
+        await openExternalUrl(res.payurl, {
+          onReturn: () => { void checkCardChange(); },
+        });
+        setCardChangeOpen(false);
+        return;
+      }
+      toast.error(res.error ?? '카드 변경을 시작하지 못했어요.');
+    } catch (e) {
+      toast.error(friendlyError(e, '카드 변경을 시작하지 못했어요.'));
+    } finally {
+      setCardChangeBusy(false);
+    }
+  }
+
+  /** 카드 변경 결제 후 돌아왔을 때: 옛 카드 자동결제 해지를 마무리하고 결과를 알린다. */
+  async function checkCardChange() {
+    let started = false;
+    try { started = !!sessionStorage.getItem(CARD_CHANGE_FLAG); } catch { /* noop */ }
+    if (!started) return;
+    const latest = await finalizeCardChange();
+    if (latest?.status === 'done') {
+      try { sessionStorage.removeItem(CARD_CHANGE_FLAG); } catch { /* noop */ }
+      toast.success('결제 카드가 변경됐어요. 다음 결제부터 새 카드로 결제돼요.');
+    } else if (latest?.status === 'paid' || latest?.status === 'cancel_failed') {
+      // 새 카드 결제는 됐고 옛 자동결제 해지가 아직이다 — 서버가 다시 시도한다.
+      toast.info('새 카드 결제가 완료됐어요. 기존 카드 자동결제 해지를 처리하고 있어요.');
+    }
+    await reloadFreshTier();
   }
 
   async function handleConfirmCancel() {
@@ -286,12 +338,17 @@ export default function SubscriptionPage() {
   useEffect(() => {
     void loadPending();
     void reloadFreshTier();
+    void checkCardChange();
     // 페이지 포커스 / 가시성 변화 시 결제 직후 webhook 적용 반영 위해 refresh.
     function onFocus() {
       void reloadFreshTier();
+      void checkCardChange();
     }
     function onVisibility() {
-      if (document.visibilityState === 'visible') void reloadFreshTier();
+      if (document.visibilityState === 'visible') {
+        void reloadFreshTier();
+        void checkCardChange();
+      }
     }
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
@@ -562,12 +619,41 @@ export default function SubscriptionPage() {
             다음 결제일:{' '}
             <strong className="text-ink">{fmtPeriodEnd(activeSub.current_period_end)}</strong>
           </p>
-          <button
-            onClick={() => setCancelModalOpen(true)}
-            className="mt-1 inline-flex items-center gap-1 rounded-md bg-red-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-600"
-          >
-            구독 취소
-          </button>
+          {(() => {
+            const w = cardChangeWindow(activeSub.current_period_end);
+            return (
+              <>
+                {w.overdue && (
+                  <p className="text-xs leading-relaxed text-amber-300">
+                    자동결제가 완료되지 않았어요. 결제 카드를 바꿔 다시 결제해 주세요.
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {canShowPurchaseUi() && (
+                    <button
+                      onClick={() => setCardChangeOpen(true)}
+                      disabled={!w.allowed}
+                      className="inline-flex items-center gap-1 rounded-md bg-bg-soft px-3 py-1.5 text-xs font-semibold ring-1 ring-line/15 hover:bg-bg-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <CreditCard size={12} /> 결제 카드 변경
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setCancelModalOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-md bg-red-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-600"
+                  >
+                    구독 취소
+                  </button>
+                </div>
+                {canShowPurchaseUi() && !w.allowed && w.availableFrom && (
+                  <p className="text-[11px] leading-relaxed text-ink-dim">
+                    결제 카드는 다음 결제일 {CARD_CHANGE_WINDOW_DAYS}일 전인{' '}
+                    {fmtKoreanDate(w.availableFrom)}부터 바꿀 수 있어요.
+                  </p>
+                )}
+              </>
+            );
+          })()}
         </section>
       )}
 
@@ -599,6 +685,15 @@ export default function SubscriptionPage() {
           busy={canceling}
           onCancel={() => setCancelModalOpen(false)}
           onConfirm={handleConfirmCancel}
+        />
+      )}
+
+      {cardChangeOpen && activeSub && (
+        <CardChangeModal
+          price={activeSub.price}
+          busy={cardChangeBusy}
+          onCancel={() => setCardChangeOpen(false)}
+          onConfirm={startCardChange}
         />
       )}
 
@@ -656,6 +751,58 @@ function CancelConfirmModal({
             className="rounded-lg bg-red-500 px-4 py-2 text-xs font-bold text-white hover:bg-red-600 disabled:opacity-60"
           >
             {busy ? '취소 중…' : '구독 취소'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CardChangeModal({
+  price,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  price: number;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: (phone: string) => void;
+}) {
+  const [phone, setPhone] = useState('');
+  const valid = phone.replace(/\D/g, '').length >= 9;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center">
+      <div className="w-full max-w-sm space-y-3 rounded-2xl bg-bg-card p-5 ring-1 ring-line/10">
+        <h3 className="flex items-center gap-2 text-base font-bold">
+          <CreditCard size={16} /> 결제 카드 변경
+        </h3>
+        <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-ink-mute">
+          <li>
+            새 카드로 정기결제를 다시 등록해요. 등록하면서 <strong className="text-ink">{price.toLocaleString()}원</strong>이
+            바로 결제되고, 오늘부터 1개월 이용 기간이 새로 시작돼요.
+          </li>
+          <li>새 카드 결제가 끝나면 기존 카드의 자동결제는 자동으로 해지돼요.</li>
+          <li>결제창을 닫으면 아무것도 바뀌지 않고 기존 카드로 계속 결제돼요.</li>
+        </ul>
+        <input
+          type="tel"
+          autoFocus
+          placeholder="결제 알림 받을 휴대폰 번호 (010-0000-0000)"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          className="input"
+        />
+        <div className="flex justify-end gap-2 pt-1">
+          <button onClick={onCancel} disabled={busy} className="btn-ghost px-3 py-2 text-xs">
+            닫기
+          </button>
+          <button
+            onClick={() => onConfirm(phone)}
+            disabled={!valid || busy}
+            className="btn-primary px-4 py-2 text-xs"
+          >
+            {busy ? '결제창 준비중…' : '새 카드 등록하기'}
           </button>
         </div>
       </div>

@@ -643,3 +643,26 @@ src/pages/SubscriptionPage.tsx                        -- 가격/결제 페이지
 src/pages/PaymentSuccessPage.tsx                      -- 성공 페이지 (polling)
 src/pages/PaymentFailPage.tsx                         -- 실패 페이지
 ```
+
+## 결제 카드 변경 (0585, 2026-12-29)
+
+PayApp 정기결제에는 카드만 바꾸는 API 가 없다. 새 카드로 `rebillRegist` 를 다시 하고(등록 즉시 1회 결제)
+옛 정기결제를 `rebillCancel` 해야 한다. 이용 기간은 결제 시점부터 1개월이라, 남은 날이 사라지지 않도록
+**다음 결제일 3일 전부터(또는 결제일이 지난 뒤)** 에만 허용한다.
+
+흐름
+1. 구독 화면 "결제 카드 변경" → `create-payapp-subscription` (`card_change: true`)
+   - 새 구독 row 를 만들지 않고 지금 active 구독에 주문을 붙인다(금액·요금제는 지금 구독 그대로, 프로모션 없음).
+   - `subscription_card_changes` 에 `order_no`, `old_rebill_no`, `new_rebill_no` 기록.
+2. 새 카드 첫 결제가 반영돼 주문이 `paid` 가 되면 트리거 `trg_card_change_on_order_paid` 가
+   카드 변경을 `paid` 로, `subscriptions.payapp_rebill_no` 를 새 rebill 로 바꾼다.
+3. `payapp-feedback` 가 같은 통보 요청 안에서 옛 rebill 을 서명된 `rebillCancel` 로 해지 → `done`.
+   실패하면 `cancel_failed` 로 남고 다음 통보 / `finalize-card-change`(회원이 돌아왔을 때) 에서 최대 10회 재시도.
+4. 옛 rebill 의 해지 통보는 `_internal_apply_payapp_subscription_cancel_event` 가 무시한다
+   (이용 중 구독이 '해지 예약' 으로 바뀌지 않게).
+
+확인 쿼리
+```sql
+select status, count(*) from subscription_card_changes group by 1;
+select * from subscription_card_changes where status = 'cancel_failed';  -- 옛 카드 이중결제 위험
+```
