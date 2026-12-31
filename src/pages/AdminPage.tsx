@@ -206,7 +206,7 @@ type Tab =
   | 'brand'
   | 'brand-player';
 
-const TABS: Array<{ key: Tab; label: string; icon: React.ReactNode; superOnly?: boolean }> = [
+const TABS: Array<{ key: Tab; label: string; icon: React.ReactNode; superOnly?: boolean; ownerOnly?: boolean }> = [
   { key: 'dashboard', label: '대시보드', icon: <LayoutDashboard size={14} /> },
   { key: 'brand-player', label: '브랜드 플레이어', icon: <StoreIcon size={14} />, superOnly: true },
   { key: 'support-inquiries', label: '문의관리', icon: <MessageSquare size={14} /> },
@@ -275,7 +275,8 @@ const TABS: Array<{ key: Tab; label: string; icon: React.ReactNode; superOnly?: 
   { key: 'enterprise-guides', label: '엔터프라이즈 가이드', icon: <BookOpen size={14} /> },
   { key: 'artist-settlements', label: '아티스트 정산', icon: <Wallet size={14} /> },
   { key: 'recommendation', label: '추천 테스트', icon: <Sparkles size={14} /> },
-  { key: 'admins', label: '관리자 설정', icon: <ShieldCheck size={14} />, superOnly: true },
+  // 0587: 관리자 추가·삭제·역할 변경은 총관리자(owner)만. 서버 can_manage_admins() 가 최종 판정.
+  { key: 'admins', label: '관리자 설정', icon: <ShieldCheck size={14} />, superOnly: true, ownerOnly: true },
 ];
 
 /**
@@ -343,7 +344,8 @@ export default function AdminPage() {
   }, []);
 
   const visibleTabs = useMemo(
-    () => TABS.filter((t) => !t.superOnly || perms?.is_super_admin),
+    () => TABS.filter((t) =>
+      (!t.superOnly || perms?.is_super_admin) && (!t.ownerOnly || perms?.can_manage_admins)),
     [perms],
   );
 
